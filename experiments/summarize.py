@@ -4,8 +4,8 @@ Tables from saved runs. Reads only what `graph-rag` wrote under the data directo
     python experiments/summarize.py main 2wiki hotpotqa musique wixqa
     python experiments/summarize.py audit 2wiki nq popqa ...
 
-`main` expects results/main (all retrievers) and results/rr_{entity,none}_{seed} (the graph
-re-ranker with and without edges). `audit` expects results/audit.json and results/validation
+`main` expects results/main (untrained retrievers) and results/<prefix>_<seed> for the trained
+ones, see TRAINED. `audit` expects results/audit.json and results/validation
 (hybrid, ppr, hybrid_ce on the test split).
 """
 
@@ -39,43 +39,62 @@ def interval(test: dict) -> str:
     return f"{test['mean_diff']:+.3f} [{test['ci_low']:+.3f}, {test['ci_high']:+.3f}]"
 
 
+# Trained models: label -> (directory prefix under results/, retriever name in the run).
+TRAINED = {
+    "graph_ranker": ("own", "graph_ranker"),
+    "graph_ranker, no labels from this corpus": ("zero", "graph_ranker"),
+    "graph_ranker, no links between candidates": ("nolinks", "graph_ranker"),
+    "original re-ranker, new loss": ("gat_pergold", "graph_reranker"),
+    "original re-ranker": ("gat", "graph_reranker"),
+}
+UNTRAINED = ("bm25", "dense", "hybrid", "hybrid_ce", "ppr")
+
+
 def main_table(corpora: list[str]) -> None:
     for corpus in corpora:
         root = results_dir(corpus)
         runs = {
-            (p.name.removesuffix("_retrieval_results.csv")): p
-            for p in sorted((root / "main").glob("*_retrieval_results.csv"))
+            name: [path]
+            for name in UNTRAINED
+            if (path := root / "main" / f"{name}_retrieval_results.csv").exists()
         }
-        seeds = {
-            name: sorted(root.glob(f"rr_{edges}_[0-9]/graph_reranker_retrieval_results.csv"))
-            for name, edges in (("graph_reranker", "entity"), ("same, no edges", "none"))
-        }
+        for label, (prefix, retriever) in TRAINED.items():
+            seeds = sorted(root.glob(f"{prefix}_[0-9]/{retriever}_retrieval_results.csv"))
+            if seeds:
+                runs[label] = seeds
 
         def score(name, metric, k):
-            """Per-question scores; for trained models, the mean over seeds."""
-            paths = seeds[name] if name in seeds else [runs[name]]
-            return np.stack([load(p, metric, k) for p in paths])
+            """Per-question scores, one row per seed."""
+            return np.stack([load(p, metric, k) for p in runs[name]])
 
-        names = [n for n in ("bm25", "dense", "hybrid", "hybrid_ce", "ppr", "expand") if n in runs]
-        names += [n for n, paths in seeds.items() if paths]
-        recall = {n: score(n, "recall", 5) for n in names}
+        def difference(name, baseline):
+            if name == baseline or baseline not in runs:
+                return ""
+            return interval(
+                paired_bootstrap_test(recall[baseline].mean(axis=0), recall[name].mean(axis=0))
+            )
+
+        recall = {n: score(n, "recall", 5) for n in runs}
         print(f"\n### {corpus} ({recall['hybrid'].shape[1]} test questions)\n")
         print("| retriever | recall@5 | nDCG@5 | recall@20 | vs hybrid | vs hybrid_ce |")
         print("|---|---|---|---|---|---|")
-        for n in names:
+        for n in runs:
             means = recall[n].mean(axis=1)
             spread = f" ± {means.std(ddof=1):.3f}" if len(means) > 1 else ""
-            versus = [
-                "" if n == b else interval(paired_bootstrap_test(recall[b][0], recall[n].mean(0)))
-                for b in ("hybrid", "hybrid_ce")
-            ]
             print(
                 f"| {n} | {means.mean():.3f}{spread} | {score(n, 'ndcg', 5).mean():.3f} | "
-                f"{score(n, 'recall', 20).mean():.3f} | {versus[0]} | {versus[1]} |"
+                f"{score(n, 'recall', 20).mean():.3f} | {difference(n, 'hybrid')} | "
+                f"{difference(n, 'hybrid_ce')} |"
             )
-        if all(n in recall for n in seeds):
-            edges = paired_bootstrap_test(*(recall[n].mean(0) for n in reversed(list(seeds))))
-            print(f"\nEffect of the edges alone: {interval(edges)}")
+        ranker, no_links, zero, new_loss, original = TRAINED
+        for title, a, b in (
+            ("Links between candidates", ranker, no_links),
+            ("Labels from this corpus", ranker, zero),
+            ("New loss on the original model", new_loss, original),
+            ("New ranker over the original with the new loss", ranker, new_loss),
+        ):
+            if a in runs and b in runs:
+                print(f"\n{title}: {difference(a, b)}")
 
 
 def audit_table(corpora: list[str]) -> None:
