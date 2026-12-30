@@ -127,7 +127,7 @@ Goal: a results table on BioASQ that can go in the thesis, and the RQ0 finding.
 - [ ] Query adapter: `train adapter`, then `dense_adapter` on dev. Expect a small gain; the point is that it cannot be worse than the identity (it starts there).
 - [ ] Graph re-ranker: `train reranker --edge-types entity,next`, then `graph_reranker` on dev. Compare against `hybrid_ce` (quality ceiling) and `hybrid` (cost floor).
 - [ ] RQ0: `train gnn --edge-types knn` vs `--edge-types entity`. Report the cosine-baseline AUC next to each; then `train adapter --space graph` and `graph_space` on dev. This turns the old negative result into a finding: kNN graphs carry no information beyond the embedder.
-- [ ] One test-split run at the end with every retriever, `--tune`, and paired tests against `dense`. Do not iterate on test.
+- [ ] One test-split run at the end with every retriever, `--tune`, and paired tests against `hybrid` and `hybrid_ce`. Do not iterate on test.
 - [ ] Repeat training with 3 seeds (`-p seed=`) and report mean ± CI.
 
 Deliverable: results table + RQ0 section. If the graph methods do not beat `hybrid` on BioASQ, that is expected (single-hop questions over abstracts) and the thesis moves to Phase 2 for the queries where graphs should matter.

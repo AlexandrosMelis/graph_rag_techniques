@@ -26,7 +26,7 @@ RETRIEVERS = {
     "ppr": "personalized PageRank over the chunk-entity graph, seeded by hybrid + query entities",
     "expand": "hybrid, then relevance propagation to graph neighbours",
     "entity": "dense search restricted to chunks mentioning query entities",
-    "graph_reranker": "hybrid, re-ranked by the query-conditioned graph re-ranker",
+    "graph_reranker": "ppr candidates, re-ranked by the query-conditioned graph re-ranker",
     "graph_space": "search in GNN embedding space with a graph-space adapter (RQ0 ablation)",
 }
 
@@ -172,8 +172,12 @@ class RetrieverFactory:
             self.linker(),
             edge_types=config.get("edge_types", ("entity", "next")),
         )
+        # Same candidates as in training; models saved before this was recorded used hybrid.
+        first_stage = self.build(
+            config.get("first_stage", "hybrid"), **config.get("first_stage_params", {})
+        )
         return RerankingRetriever(
-            self.hybrid(),
+            first_stage,
             GraphRerankerScorer(model, builder),
             candidate_k=config.get("candidate_k", 50),
             name="graph_reranker",

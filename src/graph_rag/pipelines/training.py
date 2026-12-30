@@ -111,7 +111,7 @@ def train_reranker(
         model, history = train_graph_reranker(
             train_questions,
             splits.dev,
-            factory.hybrid(),
+            factory.build(config.first_stage, **config.first_stage_params()),
             builder,
             config,
             log=log,
@@ -120,6 +120,8 @@ def train_reranker(
         model.save(
             output_dir,
             extra={
+                "first_stage": config.first_stage,
+                "first_stage_params": config.first_stage_params(),
                 "candidate_k": config.candidate_k,
                 "edge_types": list(builder.edge_types),
                 "embedding_model": index.embedding_model,

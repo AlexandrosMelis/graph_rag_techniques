@@ -39,6 +39,10 @@ for sub, name in [
     app.add_typer(sub, name=name)
 
 PARAM_HELP = "Config override as key=value, repeatable (e.g. -p epochs=10 -p lr=5e-4)."
+BASELINES_HELP = (
+    "Comma-separated baselines for the paired tests, always evaluated. "
+    "Pass `hybrid` alone to skip the slow cross-encoder."
+)
 TRUE, FALSE = {"1", "true", "yes", "on"}, {"0", "false", "no", "off"}
 
 
@@ -147,7 +151,7 @@ def train_reranker(
     param: list[str] = typer.Option([], "--param", "-p", help=PARAM_HELP),
     output_dir: Optional[Path] = None,
 ) -> None:
-    """Train the query-conditioned graph re-ranker over hybrid candidates."""
+    """Train the query-conditioned graph re-ranker (candidates: -p first_stage=ppr|hybrid)."""
     from graph_rag.models.graph_reranker import RerankerTrainingConfig
     from graph_rag.pipelines import training
 
@@ -174,7 +178,7 @@ def train_gnn(
 def evaluate_retrieval(
     retrievers: str = typer.Option("bm25,dense,hybrid", help="Comma-separated retriever names."),
     split: str = typer.Option("dev", help="dev while iterating, test for final numbers."),
-    baseline: str = "dense",
+    baselines: str = typer.Option("hybrid,hybrid_ce", help=BASELINES_HELP),
     k: str = typer.Option("1,5,10", help="Cutoffs, comma-separated."),
     tune: bool = typer.Option(False, help="Tune ppr/expand/entity on dev first."),
     tune_queries: int = 200,
@@ -185,13 +189,13 @@ def evaluate_retrieval(
     cross_encoder: Optional[str] = None,
     output_dir: Optional[Path] = None,
 ) -> None:
-    """Evaluate retrievers on a split with paired tests against a baseline."""
+    """Evaluate retrievers on a split with paired tests against the baselines."""
     from graph_rag.pipelines.evaluation import evaluate_retrieval as run
 
     run(
         retrievers=_csv(retrievers),
         split=split,
-        baseline=baseline,
+        baselines=_csv(baselines),
         k_values=[int(v) for v in _csv(k)],
         tune_first=tune,
         tune_queries=tune_queries,
@@ -268,7 +272,7 @@ def workflow_experiment(
     train: str = typer.Option("adapter,reranker", help="gnn, adapter, graph_adapter, reranker."),
     retrievers: str = "bm25,dense,hybrid,dense_adapter,graph_reranker",
     split: str = "dev",
-    baseline: str = "dense",
+    baselines: str = typer.Option("hybrid,hybrid_ce", help=BASELINES_HELP),
     tune: bool = False,
     gnn_edge_types: str = "entity",
     reranker_edge_types: str = "entity,next",
@@ -292,7 +296,10 @@ def workflow_experiment(
         gnn=TrainInput("gnn", edge_types=gnn_edge_types),
         reranker=TrainInput("reranker", edge_types=reranker_edge_types),
         evaluate=EvaluateInput(
-            split=split, retrievers=_csv(retrievers), baseline=baseline, tune=tune
+            split=split,
+            retrievers=_csv(retrievers),
+            baselines=_csv(baselines),
+            tune=tune,
         ),
     )
     _echo_json(asyncio.run(start_workflow(params, wait=wait)))

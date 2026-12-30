@@ -29,6 +29,10 @@ from graph_rag.tracking import numeric_metrics, tracked_run
 
 Progress = Optional[Callable[[str], None]]
 
+# Graph retrievers start from hybrid, so a win over plain dense search could be BM25's alone,
+# and a cross-encoder is the standard way to spend extra compute on the same candidates.
+DEFAULT_BASELINES = ("hybrid", "hybrid_ce")
+
 
 def format_table(rows: list[dict], k: int) -> str:
     header = f"| retriever | recall@{k} | ndcg@{k} | mrr@{k} | map@{k} | p50 ms | p95 ms |"
@@ -68,7 +72,7 @@ def _load_factory(
 def evaluate_retrieval(
     retrievers: Sequence[str] = ("bm25", "dense", "hybrid"),
     split: str = "dev",
-    baseline: str = "dense",
+    baselines: Sequence[str] = DEFAULT_BASELINES,
     k_values: Sequence[int] = (1, 5, 10),
     tune_first: bool = False,
     tune_queries: int = 200,
@@ -82,12 +86,11 @@ def evaluate_retrieval(
     log: Callable[[str], None] = print,
     progress: Progress = None,
 ) -> dict:
-    names = list(dict.fromkeys(retrievers))
+    baselines = list(dict.fromkeys(baselines))
+    names = list(dict.fromkeys([*(b for b in baselines if b not in retrievers), *retrievers]))
     unknown = [n for n in names if n not in RETRIEVERS]
     if unknown:
         raise ValueError(f"Unknown retrievers {unknown}; available: {sorted(RETRIEVERS)}")
-    if baseline not in names:
-        names.insert(0, baseline)
 
     splits = load_splits()
     questions = splits[split][:max_queries] if max_queries else splits[split]
@@ -105,7 +108,7 @@ def evaluate_retrieval(
     params = {
         "split": split,
         "retrievers": names,
-        "baseline": baseline,
+        "baselines": baselines,
         "k_values": list(k_values),
         "tune": tune_first,
         "queries": len(questions),
@@ -132,11 +135,11 @@ def evaluate_retrieval(
             rows.append({"name": name, "summary": summary})
 
         for row in rows:
-            if row["name"] != baseline:
-                row["summary"]["vs_baseline"] = {
-                    "baseline": baseline,
-                    **compare_runs(runs[baseline], runs[row["name"]], k=ci_k),
-                }
+            row["summary"]["vs_baseline"] = {
+                name: compare_runs(runs[name], runs[row["name"]], k=ci_k)
+                for name in baselines
+                if name != row["name"]
+            }
             save_summary(row["summary"], str(output_dir), row["name"])
             with tracked_run(
                 row["name"],
@@ -148,7 +151,7 @@ def evaluate_retrieval(
                         {
                             "metrics": row["summary"]["metrics"],
                             "latency_ms": row["summary"]["latency_ms"],
-                            "vs_baseline": row["summary"].get("vs_baseline", {}),
+                            "vs_baseline": row["summary"]["vs_baseline"],
                         }
                     )
                 )

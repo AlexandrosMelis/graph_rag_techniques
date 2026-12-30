@@ -112,7 +112,7 @@ def evaluate_retrieval(params: EvaluateInput) -> dict:
     result = pipeline(
         retrievers=params.retrievers,
         split=params.split,
-        baseline=params.baseline,
+        baselines=params.baselines,
         k_values=params.k_values,
         tune_first=params.tune,
         log=_log,

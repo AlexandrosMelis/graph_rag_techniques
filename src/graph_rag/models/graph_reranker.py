@@ -1,7 +1,8 @@
 """
 Query-conditioned graph re-ranker.
 
-For each query the first stage returns K candidate chunks. They become the nodes of a
+For each query the first stage returns K candidate chunks (personalized PageRank by default,
+so passages that only the graph can reach are in the pool). They become the nodes of a
 small graph whose edges come from the corpus graph (shared entities, same-passage
 adjacency, optionally kNN). Node inputs depend on the query (q * d, dense score,
 first-stage rank and score, linked-entity coverage), so message passing spreads
@@ -181,8 +182,16 @@ def grouped_info_nce(
     return multi_positive_info_nce(dense_scores.squeeze(-1), dense_labels.squeeze(-1) > 0)
 
 
+FIRST_STAGES = ("ppr", "hybrid")
+
+
 @dataclass
 class RerankerTrainingConfig:
+    # Where candidates come from. A re-ranker can only reorder what it is given, and hybrid
+    # search misses the bridge passages the graph is there to find.
+    first_stage: str = "ppr"
+    ppr_damping: float = 0.7
+    ppr_entity_seed_share: float = 0.6
     candidate_k: int = 50
     hidden: int = 128
     heads: int = 4
@@ -195,6 +204,16 @@ class RerankerTrainingConfig:
     patience: int = 5
     eval_k: int = 10
     seed: int = 42
+
+    def __post_init__(self):
+        if self.first_stage not in FIRST_STAGES:
+            raise ValueError(f"first_stage must be one of {FIRST_STAGES}, got {self.first_stage!r}")
+
+    def first_stage_params(self) -> dict:
+        """Keyword arguments for `RetrieverFactory.build(first_stage, ...)`."""
+        if self.first_stage != "ppr":
+            return {}
+        return {"damping": self.ppr_damping, "entity_seed_share": self.ppr_entity_seed_share}
 
 
 def build_examples(

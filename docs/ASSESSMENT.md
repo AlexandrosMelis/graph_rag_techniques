@@ -66,6 +66,8 @@ Systematic-review screening (SYNERGY, expert decisions) used a different setup: 
 
 ### Fix before any final run
 
+Items 1 and 2 have since been fixed; their line numbers refer to the code before the fix.
+
 1. **The re-ranker sees the wrong candidates.** It re-ranks hybrid's top 50 (`retrieval/factory.py:176`, `pipelines/training.py:114`). On 2Wiki 26% of the correct passages are not in that pool, and PPR finds 88% of those. Feeding it PPR candidates raises recall@5 from 0.730 to 0.874.
 2. **The baseline flatters the graph.** Tests default to `dense` (`pipelines/evaluation.py:71`), but every graph retriever starts from hybrid. On HotpotQA the gain is 7.3 points against dense, 3.4 against hybrid, and negative against hybrid plus cross-encoder. Use `hybrid` and `hybrid_ce` as the baselines.
 3. **BioASQ is not single-passage.** Test questions average 8.7 relevant passages, so recall@10 cannot exceed 0.879. Report nDCG and recall@20 as well.

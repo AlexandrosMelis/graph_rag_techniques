@@ -74,7 +74,7 @@ flowchart TD
     bm25 --> rrf
     rrf --> ppr["personalized PageRank<br/>over chunk-entity graph"]
     link --> ppr
-    rrf --> gr["graph re-ranker<br/>GATv2 on candidate subgraph"]
+    ppr --> gr["graph re-ranker<br/>GATv2 on candidate subgraph"]
     link --> gr
     rrf --> ce["cross-encoder<br/>(quality upper bound)"]
     ppr --> out["ranked chunks -> PMIDs"]
@@ -82,7 +82,7 @@ flowchart TD
     ce --> out
 ```
 
-The graph re-ranker builds a small graph over the K candidates, with edges from shared entities and same-passage adjacency. Its node inputs depend on the query (q ⊙ d, dense score, first-stage rank, linked-entity coverage), so message passing spreads relevance between related candidates. Candidates are built the same way at training and inference time, and gold labels are only training targets.
+The graph re-ranker takes its K candidates from personalized PageRank, because hybrid search alone misses the bridge passages a graph can reach (`-p first_stage=hybrid` restores the old behaviour). It builds a small graph over them, with edges from shared entities and same-passage adjacency. Its node inputs depend on the query (q ⊙ d, dense score, first-stage rank, linked-entity coverage), so message passing spreads relevance between related candidates. Candidates are built the same way at training and inference time, and gold labels are only training targets.
 
 ### Corpus graph
 
@@ -107,7 +107,7 @@ flowchart LR
 
 - The corpus is the dataset's own passage collection and doesn't depend on which questions are evaluated. Every run reports the recall ceiling, which is the share of gold passages present in the index.
 - Retrieval is scored per PMID. Chunk hits collapse to the passage's best rank.
-- Metrics are Recall, Precision, nDCG, MRR, MAP, Success and Coverage at k, with bootstrap confidence intervals, paired bootstrap tests against a baseline, and p50/p95 latency.
+- Metrics are Recall, Precision, nDCG, MRR, MAP, Success and Coverage at k, with bootstrap confidence intervals, paired bootstrap tests against `hybrid` and `hybrid_ce`, and p50/p95 latency.
 - A retriever error stops the run instead of being scored as an empty result.
 
 ## Retrievers
@@ -122,7 +122,7 @@ flowchart LR
 | `ppr` | personalized PageRank over the chunk-entity graph, seeded by hybrid hits and query entities | tuned on dev |
 | `expand` | hybrid, then relevance propagation to graph neighbours | tuned on dev |
 | `entity` | dense search restricted to chunks mentioning query entities | tuned on dev |
-| `graph_reranker` | query-conditioned GATv2 over the hybrid candidates | train split |
+| `graph_reranker` | query-conditioned GATv2 over the PPR candidates | train split |
 | `graph_space` | search in GNN node-embedding space through a graph-space adapter (RQ0) | train split |
 
 ## Repository layout
@@ -194,7 +194,7 @@ uv run graph-rag evaluate retrieval --split test --tune \
 uv run graph-rag evaluate rag --retriever hybrid --n 50
 ```
 
-Results go to `data/results/<run>/`: `summary.md` (comparison table), one `*_summary.json` per retriever (metrics, confidence intervals, latency, recall ceiling, paired test against the baseline) and per-query CSVs.
+Results go to `data/results/<run>/`: `summary.md` (comparison table), one `*_summary.json` per retriever (metrics, confidence intervals, latency, recall ceiling, paired tests against the baselines) and per-query CSVs. The baselines are `hybrid` and `hybrid_ce` and are always evaluated; pass `--baselines hybrid` to skip the cross-encoder, which is slow on CPU.
 
 `train gnn` prints the zero-parameter baseline next to the GNN, i.e. the AUC of cosine(x_i, x_j) on the same held-out edges. On kNN edges that baseline is about 1.0, and the GNN can't learn anything the embedding didn't already contain.
 
