@@ -96,7 +96,9 @@ class ExperimentWorkflow:
             self._stage = "train:gnn"
             results["gnn"] = await self._train(params.gnn)
 
-        parallel = [c for c in ("adapter", "graph_adapter", "reranker") if c in params.train]
+        parallel = [
+            c for c in ("adapter", "graph_adapter", "ranker", "reranker") if c in params.train
+        ]
         if parallel:
             self._stage = "train:" + ",".join(parallel)
             outputs = await asyncio.gather(*(self._train(getattr(params, c)) for c in parallel))

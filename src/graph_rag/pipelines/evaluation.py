@@ -18,6 +18,7 @@ from graph_rag.index.graph import CorpusGraph
 from graph_rag.retrieval.factory import (
     DEFAULT_ADAPTER_DIR,
     DEFAULT_GRAPH_ADAPTER_DIR,
+    DEFAULT_RANKER_DIR,
     DEFAULT_RERANKER_DIR,
     RETRIEVERS,
     TUNING_GRIDS,
@@ -52,6 +53,7 @@ def _load_factory(
     adapter_dir: str | Path,
     graph_adapter_dir: str | Path,
     reranker_dir: str | Path,
+    ranker_dir: str | Path,
     cross_encoder: Optional[str],
 ) -> tuple[CorpusIndex, RetrieverFactory]:
     index = CorpusIndex.load(index_dir)
@@ -64,6 +66,7 @@ def _load_factory(
         adapter_dir=adapter_dir,
         graph_adapter_dir=graph_adapter_dir,
         reranker_dir=reranker_dir,
+        ranker_dir=ranker_dir,
         cross_encoder=cross_encoder,
     )
     return index, factory
@@ -82,6 +85,7 @@ def evaluate_retrieval(
     adapter_dir: str | Path = DEFAULT_ADAPTER_DIR,
     graph_adapter_dir: str | Path = DEFAULT_GRAPH_ADAPTER_DIR,
     reranker_dir: str | Path = DEFAULT_RERANKER_DIR,
+    ranker_dir: str | Path = DEFAULT_RANKER_DIR,
     cross_encoder: Optional[str] = None,
     output_dir: str | Path | None = None,
     log: Callable[[str], None] = print,
@@ -105,6 +109,7 @@ def evaluate_retrieval(
         adapter_dir,
         graph_adapter_dir,
         reranker_dir,
+        ranker_dir,
         cross_encoder,
     )
     timestamp = datetime.now().strftime("%Y%m%d_%H%M%S")
@@ -201,6 +206,7 @@ def evaluate_rag(
         DEFAULT_ADAPTER_DIR,
         DEFAULT_GRAPH_ADAPTER_DIR,
         DEFAULT_RERANKER_DIR,
+        DEFAULT_RANKER_DIR,
         None,
     )
     params = {

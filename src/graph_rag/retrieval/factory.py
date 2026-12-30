@@ -16,6 +16,7 @@ from graph_rag.retrieval.base import BaseRetriever, hits_to_pmids
 DEFAULT_ADAPTER_DIR = Path(settings.models_dir) / "query_adapter_semantic"
 DEFAULT_GRAPH_ADAPTER_DIR = Path(settings.models_dir) / "query_adapter_graph"
 DEFAULT_RERANKER_DIR = Path(settings.models_dir) / "graph_reranker"
+DEFAULT_RANKER_DIR = Path(settings.models_dir) / "graph_ranker"
 
 RETRIEVERS = {
     "bm25": "BM25 over chunk text",
@@ -26,7 +27,8 @@ RETRIEVERS = {
     "ppr": "personalized PageRank over the chunk-entity graph, seeded by hybrid + query entities",
     "expand": "hybrid, then relevance propagation to graph neighbours",
     "entity": "dense search restricted to chunks mentioning query entities",
-    "graph_reranker": "ppr candidates, re-ranked by the query-conditioned graph re-ranker",
+    "graph_ranker": "ppr candidates, ranked by the relation-aware graph transformer",
+    "graph_reranker": "ppr candidates, re-ranked by the original GATv2 re-ranker (comparison)",
     "graph_space": "search in GNN embedding space with a graph-space adapter (RQ0 ablation)",
 }
 
@@ -61,6 +63,7 @@ class RetrieverFactory:
         adapter_dir: str | Path = DEFAULT_ADAPTER_DIR,
         graph_adapter_dir: str | Path = DEFAULT_GRAPH_ADAPTER_DIR,
         reranker_dir: str | Path = DEFAULT_RERANKER_DIR,
+        ranker_dir: str | Path = DEFAULT_RANKER_DIR,
         cross_encoder: Optional[str] = None,
     ):
         self.index = index
@@ -70,6 +73,7 @@ class RetrieverFactory:
         self.adapter_dir = adapter_dir
         self.graph_adapter_dir = graph_adapter_dir
         self.reranker_dir = reranker_dir
+        self.ranker_dir = ranker_dir
         self.cross_encoder = cross_encoder
         self._cache: dict[str, Any] = {}
 
@@ -102,6 +106,20 @@ class RetrieverFactory:
         return self._cached(
             "hybrid",
             lambda: HybridRetriever(self.index, [self.bm25(), self.dense()], name="hybrid"),
+        )
+
+    def evidence(self, damping: float, entity_seed_share: float):
+        from graph_rag.models.evidence import EvidenceBuilder
+
+        return EvidenceBuilder(
+            self.index,
+            self._require_graph(),
+            self.encoder,
+            self.linker(),
+            self.hybrid(),
+            self.bm25(),
+            damping=damping,
+            entity_seed_share=entity_seed_share,
         )
 
     def build(self, name: str, **params) -> BaseRetriever:
@@ -156,6 +174,15 @@ class RetrieverFactory:
 
             return EntityAnchoredRetriever(
                 self.index, self._require_graph(), self.encoder, self.linker(), **params
+            )
+        if name == "graph_ranker":
+            from graph_rag.models.graph_ranker import GraphRanker, GraphRankerRetriever
+
+            model, config = GraphRanker.load(resolve_artifact(self.ranker_dir))
+            return GraphRankerRetriever(
+                model,
+                self.evidence(config["damping"], config["entity_seed_share"]),
+                candidate_k=config["candidate_k"],
             )
         # graph_reranker
         from graph_rag.models.graph_reranker import (

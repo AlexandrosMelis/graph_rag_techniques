@@ -87,6 +87,11 @@ def train_component(params: TrainInput) -> dict:
         space = "semantic" if params.component == "adapter" else "graph"
         config = _config(AdapterTrainingConfig, params.overrides)
         return training.train_adapter(space, config, log=_log, progress=_heartbeat)
+    if params.component == "ranker":
+        from graph_rag.models.graph_ranker import RankerTrainingConfig
+
+        config = _config(RankerTrainingConfig, params.overrides)
+        return training.train_ranker(config, log=_log, progress=_heartbeat)
     if params.component == "reranker":
         from graph_rag.models.graph_reranker import RerankerTrainingConfig
 

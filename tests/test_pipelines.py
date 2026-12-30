@@ -3,20 +3,9 @@ import json
 import numpy as np
 import pytest
 
-from graph_rag.config import settings
-from graph_rag.data.splits import Splits, save_splits
 from graph_rag.models.graph_reranker import RerankerTrainingConfig
 from graph_rag.pipelines import evaluation, training
 from graph_rag.retrieval import factory
-
-
-@pytest.fixture
-def toy_artifacts(index, graph, questions, encoder, monkeypatch):
-    """The toy index, graph and splits written where the pipelines look for them."""
-    index.save(settings.index_dir)
-    graph.save(settings.index_dir / "graph")
-    save_splits(Splits(train=questions[:2], dev=questions[2:3], test=questions[3:]))
-    monkeypatch.setattr(evaluation, "encoder_from_index", lambda index: encoder)
 
 
 def test_evaluate_retrieval_end_to_end(toy_artifacts, tmp_path):

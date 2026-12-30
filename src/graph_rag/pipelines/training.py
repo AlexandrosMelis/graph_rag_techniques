@@ -1,6 +1,6 @@
 """
 Training entry points for the learned components: query adapter (semantic or GNN space),
-graph re-ranker and GNN node encoder. Each run is tracked in MLflow and returns a
+graph ranker, the original graph re-ranker and the GNN node encoder. Each run is tracked in MLflow and returns a
 JSON-serializable summary.
 """
 
@@ -16,6 +16,7 @@ from graph_rag.index.graph import CorpusGraph
 from graph_rag.retrieval.factory import (
     DEFAULT_ADAPTER_DIR,
     DEFAULT_GRAPH_ADAPTER_DIR,
+    DEFAULT_RANKER_DIR,
     DEFAULT_RERANKER_DIR,
 )
 from graph_rag.tracking import numeric_metrics, tracked_run
@@ -72,6 +73,64 @@ def train_adapter(
         tracker.log_metrics(numeric_metrics(summary))
         tracker.log_artifacts(output_dir, "model")
         log(f"adapter saved to {output_dir} (best dev recall={summary['best_dev_recall']:.4f})")
+        return summary
+
+
+def train_ranker(
+    config=None,
+    max_train_queries: Optional[int] = None,
+    index_dir: str | Path | None = None,
+    output_dir: str | Path | None = None,
+    log: Callable[[str], None] = print,
+    progress: Progress = None,
+) -> dict:
+    from graph_rag.models.graph_ranker import RankerTrainingConfig, train_graph_ranker
+    from graph_rag.retrieval.factory import RetrieverFactory, encoder_from_index
+
+    config = config or RankerTrainingConfig()
+    index_dir = Path(index_dir or settings.index_dir)
+    output_dir = Path(output_dir or DEFAULT_RANKER_DIR)
+    splits = load_splits()
+    index = CorpusIndex.load(index_dir)
+    graph = CorpusGraph.load(index_dir / "graph")
+    factory = RetrieverFactory(index, encoder_from_index(index), graph)
+    train_questions = splits.train[:max_train_queries] if max_train_queries else splits.train
+
+    params = {"train_queries": len(train_questions), **asdict(config)}
+    with tracked_run("train_graph_ranker", params=params) as tracker:
+        if progress:
+            progress("collecting evidence for every question")
+        model, history = train_graph_ranker(
+            train_questions,
+            splits.dev,
+            factory.evidence(config.damping, config.entity_seed_share),
+            config,
+            log=log,
+            on_epoch=_epoch_callback(tracker, progress, "ranker"),
+        )
+        model.save(
+            output_dir,
+            extra={
+                "candidate_k": config.candidate_k,
+                "damping": config.damping,
+                "entity_seed_share": config.entity_seed_share,
+                "embedding_model": index.embedding_model,
+            },
+        )
+        (output_dir / "history.json").write_text(json.dumps(history, indent=2))
+        summary = {
+            "output_dir": str(output_dir),
+            "first_stage_dev_recall": history["first_stage_dev_recall"],
+            "best_dev_recall": history["best_dev_recall"],
+            "dev_recall_ceiling": history["dev_recall_ceiling"],
+        }
+        tracker.log_metrics(numeric_metrics(summary))
+        tracker.log_artifacts(output_dir, "model")
+        log(
+            f"ranker saved to {output_dir} (dev recall: PageRank order "
+            f"{summary['first_stage_dev_recall']:.4f}, ranked {summary['best_dev_recall']:.4f}, "
+            f"best possible {summary['dev_recall_ceiling']:.4f})"
+        )
         return summary
 
 

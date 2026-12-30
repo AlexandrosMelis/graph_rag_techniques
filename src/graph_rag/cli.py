@@ -12,6 +12,7 @@ import typer
 from graph_rag.retrieval.factory import (
     DEFAULT_ADAPTER_DIR,
     DEFAULT_GRAPH_ADAPTER_DIR,
+    DEFAULT_RANKER_DIR,
     DEFAULT_RERANKER_DIR,
     RETRIEVERS,
 )
@@ -172,6 +173,20 @@ def train_adapter(
     _echo_json(training.train_adapter(space, config, output_dir=output_dir))
 
 
+@train_app.command("ranker")
+def train_ranker(
+    max_train_queries: Optional[int] = None,
+    param: list[str] = typer.Option([], "--param", "-p", help=PARAM_HELP),
+    output_dir: Optional[Path] = None,
+) -> None:
+    """Train the graph ranker (-p use_relations=false for the no-links ablation)."""
+    from graph_rag.models.graph_ranker import RankerTrainingConfig
+    from graph_rag.pipelines import training
+
+    config = RankerTrainingConfig(**parse_overrides(param, RankerTrainingConfig))
+    _echo_json(training.train_ranker(config, max_train_queries, output_dir=output_dir))
+
+
 @train_app.command("reranker")
 def train_reranker(
     edge_types: str = "entity,next",
@@ -179,7 +194,7 @@ def train_reranker(
     param: list[str] = typer.Option([], "--param", "-p", help=PARAM_HELP),
     output_dir: Optional[Path] = None,
 ) -> None:
-    """Train the query-conditioned graph re-ranker (candidates: -p first_stage=ppr|hybrid)."""
+    """Train the original GATv2 re-ranker, kept for comparison (candidates: -p first_stage=ppr|hybrid)."""
     from graph_rag.models.graph_reranker import RerankerTrainingConfig
     from graph_rag.pipelines import training
 
@@ -215,6 +230,7 @@ def evaluate_retrieval(
     adapter: str = typer.Option(str(DEFAULT_ADAPTER_DIR), help="Directory or hf://user/repo."),
     graph_adapter: str = str(DEFAULT_GRAPH_ADAPTER_DIR),
     reranker: str = typer.Option(str(DEFAULT_RERANKER_DIR), help="Directory or hf://user/repo."),
+    ranker: str = typer.Option(str(DEFAULT_RANKER_DIR), help="Directory or hf://user/repo."),
     cross_encoder: Optional[str] = None,
     output_dir: Optional[Path] = None,
 ) -> None:
@@ -233,6 +249,7 @@ def evaluate_retrieval(
         adapter_dir=adapter,
         graph_adapter_dir=graph_adapter,
         reranker_dir=reranker,
+        ranker_dir=ranker,
         cross_encoder=cross_encoder,
         output_dir=output_dir,
     )
@@ -299,8 +316,10 @@ def workflow_index(
 
 @workflow_app.command("experiment")
 def workflow_experiment(
-    train: str = typer.Option("adapter,reranker", help="gnn, adapter, graph_adapter, reranker."),
-    retrievers: str = "bm25,dense,hybrid,dense_adapter,graph_reranker",
+    train: str = typer.Option(
+        "adapter,ranker", help="gnn, adapter, graph_adapter, ranker, reranker."
+    ),
+    retrievers: str = "bm25,dense,hybrid,dense_adapter,graph_ranker",
     split: str = "dev",
     baselines: str = typer.Option("hybrid,hybrid_ce", help=BASELINES_HELP),
     tune: bool = False,

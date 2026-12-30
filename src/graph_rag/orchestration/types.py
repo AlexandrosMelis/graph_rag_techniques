@@ -6,7 +6,7 @@ override dicts so adding a training option does not change the workflow input sh
 
 from dataclasses import dataclass, field
 
-TRAINABLE = ("gnn", "adapter", "graph_adapter", "reranker")
+TRAINABLE = ("gnn", "adapter", "graph_adapter", "ranker", "reranker")
 
 
 @dataclass
@@ -46,10 +46,11 @@ class EvaluateInput:
 
 @dataclass
 class ExperimentInput:
-    train: list[str] = field(default_factory=lambda: ["adapter", "reranker"])
+    train: list[str] = field(default_factory=lambda: ["adapter", "ranker"])
     gnn: TrainInput = field(default_factory=lambda: TrainInput("gnn", edge_types="entity"))
     adapter: TrainInput = field(default_factory=lambda: TrainInput("adapter"))
     graph_adapter: TrainInput = field(default_factory=lambda: TrainInput("graph_adapter"))
+    ranker: TrainInput = field(default_factory=lambda: TrainInput("ranker"))
     reranker: TrainInput = field(
         default_factory=lambda: TrainInput("reranker", edge_types="entity,next")
     )
