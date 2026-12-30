@@ -30,7 +30,7 @@ Recall@5 over 600 questions per corpus (the first 400 training and 200 dev quest
 | PageRank order of the candidates | 0.787 | 0.839 | 0.526 |
 | MiniLM cross-encoder on the same candidates | 0.717 | 0.867 | 0.590 |
 | Original model | 0.899 | 0.915 | 0.563 |
-| Original model, new loss | 0.960 | running | running |
+| Original model, new loss | 0.960 | 0.943 | running |
 | New transformer, no links between candidates (one seed) | 0.954 | 0.936 | 0.614 |
 | **New transformer** | **0.969** | **0.953** | **0.610** |
 | Gradient-boosted trees on the same inputs | 0.962 | 0.947 | 0.623 |
@@ -41,7 +41,7 @@ Recall@5 over 600 questions per corpus (the first 400 training and 200 dev quest
 - **Links between candidates** help on 2Wiki and HotpotQA and do nothing on MuSiQue.
 - **No labels are needed from the target corpus** to get most of the gain. On WixQA, the only non-Wikipedia corpus here, the same model scores 0.679 on 200 real questions; hybrid search gets 0.652 among the same candidates.
 - **Checks:** with shuffled training labels the trees fall to 0.18-0.25. No input uses labels.
-- **Tried and left out:** cross-encoder scores as an extra input. Little or no gain on 2Wiki and HotpotQA, +0.03 on MuSiQue, for 50 cross-encoder passes per question.
+- **Tried and left out:** 100 candidates instead of 50, which raises the MuSiQue ceiling from 0.811 to 0.832 and recall@5 not at all; and cross-encoder scores as an extra input. Little or no gain on 2Wiki and HotpotQA, +0.03 on MuSiQue, for 50 cross-encoder passes per question.
 - **Query adapter:** the new loss adds 0.030 (+0.011 to +0.049) on MuSiQue dev and nothing measurable on 2Wiki, HotpotQA or WixQA.
 
 The design was chosen on these questions, so the numbers are somewhat optimistic. The test splits decide.
