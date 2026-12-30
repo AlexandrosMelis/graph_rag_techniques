@@ -108,7 +108,9 @@ def audit_table(corpora: list[str]) -> None:
         )
     table = pd.DataFrame(rows)
     shown = "corpus unseen linked pilot_gain test_interval ce_gain link_rule pilot best".split()
-    print(table[shown].round(3).to_markdown(index=False))
+    print("| " + " | ".join(shown) + " |\n" + "|---" * len(shown) + "|")
+    for row in table[shown].round(3).astype(str).itertuples(index=False):
+        print("| " + " | ".join(row) + " |")
     for label, part in (("unseen", table[table.unseen]), ("all", table)):
         if part.empty:
             continue
