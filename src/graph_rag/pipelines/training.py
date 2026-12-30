@@ -100,7 +100,12 @@ def train_reranker(
     encoder = encoder_from_index(index)
     factory = RetrieverFactory(index, encoder, graph)
     builder = CandidateGraphBuilder(
-        index, graph, encoder, factory.linker(), edge_types=tuple(edge_types.split(","))
+        index,
+        graph,
+        encoder,
+        factory.linker(),
+        # `none` trains the same model without message passing between candidates.
+        edge_types=tuple(t for t in edge_types.split(",") if t != "none"),
     )
     train_questions = splits.train[:max_train_queries] if max_train_queries else splits.train
 
