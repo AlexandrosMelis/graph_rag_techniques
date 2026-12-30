@@ -7,6 +7,7 @@ from graph_rag.models.graph_ranker import (
     GraphRanker,
     GraphRankerRetriever,
     RankerTrainingConfig,
+    TrainingCorpus,
     collate,
     train_graph_ranker,
 )
@@ -111,7 +112,12 @@ def test_links_change_scores_only_when_enabled(builder):
 
 def test_training_saving_and_retrieval(builder, questions, tmp_path):
     config = RankerTrainingConfig(candidate_k=6, hidden=8, heads=2, epochs=3, eval_k=2)
-    model, history = train_graph_ranker(questions, questions, builder, config, log=lambda _: None)
+    corpora = [
+        TrainingCorpus("one", questions[:2], questions[2:], builder),
+        TrainingCorpus("two", questions[2:], questions[:2], builder),
+    ]
+    model, history = train_graph_ranker(corpora, config, log=lambda _: None)
+    assert history["corpora"] == ["one", "two"]
     assert history["best_dev_loss"] == min(history["dev_loss"])
     expected = GraphRankerRetriever(model, builder, 6).retrieve("glucose", 3)
     assert len(expected) == 3
@@ -129,6 +135,7 @@ def test_pipeline_and_factory_use_the_same_candidates(
     )
     summary = training.train_ranker(config, output_dir=tmp_path, log=lambda _: None)
     assert summary["best_dev_recall"] <= summary["dev_recall_ceiling"]
+    assert GraphRanker.load(tmp_path)[1]["trained_on"] == ["bioasq"]
     built = factory.RetrieverFactory(index, encoder, graph, ranker_dir=tmp_path)
     retriever = built.build("graph_ranker")
     assert (retriever.candidate_k, retriever.builder.damping) == (4, 0.5)

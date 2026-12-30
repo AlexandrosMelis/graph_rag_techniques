@@ -21,7 +21,7 @@ import torch.nn.functional as F
 from graph_rag.data.bioasq import Question
 from graph_rag.evaluation.metrics import recall_at_k
 from graph_rag.index.corpus_index import CorpusIndex, TextEncoder, top_k_indices
-from graph_rag.models.losses import multi_positive_info_nce
+from graph_rag.models.losses import per_positive_softmax
 
 
 class QueryAdapter(nn.Module):
@@ -128,7 +128,8 @@ def train_query_adapter(
     on_epoch: Optional[Callable[[int, dict], None]] = None,
 ) -> tuple[QueryAdapter, dict]:
     """
-    Multi-positive InfoNCE over in-batch documents plus mined hard negatives. The
+    Contrastive loss over in-batch documents plus mined hard negatives, in which every gold
+    passage has to beat the negatives on its own (see `per_positive_softmax`). The
     checkpoint with the best dev Recall@k is returned.
     """
     random.seed(config.seed)
@@ -179,7 +180,7 @@ def train_query_adapter(
             doc_ids = np.array(sorted(set(doc_ids)))
             mask = torch.tensor([[d in positive_sets[i] for d in doc_ids] for i in batch])
             logits = adapter(query_tensor[batch]) @ doc_tensor[doc_ids].T / config.temperature
-            loss = multi_positive_info_nce(logits, mask)
+            loss = per_positive_softmax(logits, mask)
             optimizer.zero_grad()
             loss.backward()
             optimizer.step()

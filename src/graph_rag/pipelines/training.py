@@ -7,7 +7,7 @@ JSON-serializable summary.
 import json
 from dataclasses import asdict
 from pathlib import Path
-from typing import Callable, Optional
+from typing import Callable, Optional, Sequence
 
 from graph_rag.config import settings
 from graph_rag.data.splits import load_splits
@@ -78,32 +78,45 @@ def train_adapter(
 
 def train_ranker(
     config=None,
+    corpora: Sequence[str] = (),
     max_train_queries: Optional[int] = None,
-    index_dir: str | Path | None = None,
     output_dir: str | Path | None = None,
     log: Callable[[str], None] = print,
     progress: Progress = None,
 ) -> dict:
-    from graph_rag.models.graph_ranker import RankerTrainingConfig, train_graph_ranker
+    """
+    `corpora` are prepared and indexed corpora to train on, by default the current one.
+    Leave the current corpus out to get a ranker for it that uses none of its labels.
+    `max_train_queries` applies to each corpus.
+    """
+    from graph_rag.models.graph_ranker import (
+        RankerTrainingConfig,
+        TrainingCorpus,
+        train_graph_ranker,
+    )
     from graph_rag.retrieval.factory import RetrieverFactory, encoder_from_index
 
     config = config or RankerTrainingConfig()
-    index_dir = Path(index_dir or settings.index_dir)
     output_dir = Path(output_dir or DEFAULT_RANKER_DIR)
-    splits = load_splits()
-    index = CorpusIndex.load(index_dir)
-    graph = CorpusGraph.load(index_dir / "graph")
-    factory = RetrieverFactory(index, encoder_from_index(index), graph)
-    train_questions = splits.train[:max_train_queries] if max_train_queries else splits.train
+    names = [Path(c).stem for c in corpora] or [Path(settings.corpus).stem]
+    training = []
+    for name in dict.fromkeys(names):
+        corpus_dir = settings.dir_of(name)
+        splits = load_splits(corpus_dir / "splits")
+        index = CorpusIndex.load(corpus_dir / "index")
+        graph = CorpusGraph.load(corpus_dir / "index" / "graph")
+        factory = RetrieverFactory(index, encoder_from_index(index), graph)
+        builder = factory.evidence(config.damping, config.entity_seed_share)
+        train = splits.train[:max_train_queries] if max_train_queries else splits.train
+        training.append(TrainingCorpus(name, train, splits.dev, builder))
 
-    params = {"train_queries": len(train_questions), **asdict(config)}
+    train_queries = sum(len(c.train) for c in training)
+    params = {"corpora": ",".join(names), "train_queries": train_queries, **asdict(config)}
     with tracked_run("train_graph_ranker", params=params) as tracker:
         if progress:
             progress("collecting evidence for every question")
         model, history = train_graph_ranker(
-            train_questions,
-            splits.dev,
-            factory.evidence(config.damping, config.entity_seed_share),
+            training,
             config,
             log=log,
             on_epoch=_epoch_callback(tracker, progress, "ranker"),
@@ -114,7 +127,7 @@ def train_ranker(
                 "candidate_k": config.candidate_k,
                 "damping": config.damping,
                 "entity_seed_share": config.entity_seed_share,
-                "embedding_model": index.embedding_model,
+                "trained_on": history["corpora"],
             },
         )
         (output_dir / "history.json").write_text(json.dumps(history, indent=2))

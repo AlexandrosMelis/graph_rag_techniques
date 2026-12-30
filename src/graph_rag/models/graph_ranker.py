@@ -32,7 +32,6 @@ import torch.nn as nn
 
 from graph_rag.data.bioasq import Question
 from graph_rag.evaluation.metrics import recall_at_k
-from graph_rag.index.corpus_index import CorpusIndex
 from graph_rag.models.evidence import FEATURES, RELATIONS, Evidence, EvidenceBuilder
 from graph_rag.models.losses import per_positive_softmax
 from graph_rag.retrieval.base import BaseRetriever, Hit, make_hits
@@ -208,52 +207,63 @@ class RankerTrainingConfig:
     seed: int = 42
 
 
-def ranked_pmids(scores: np.ndarray, chunk_idx: np.ndarray, index: CorpusIndex) -> list[str]:
-    order = np.argsort(-scores[: len(chunk_idx)], kind="stable")
-    return list(dict.fromkeys(index.pmids[chunk_idx[order]].tolist()))
-
-
 @torch.no_grad()
 def evaluate_ranker(
-    model: GraphRanker,
-    examples: list[Evidence],
-    questions: list[Question],
-    index: CorpusIndex,
-    k: int,
+    model: GraphRanker, examples: list[Evidence], questions: list[Question], k: int
 ) -> tuple[float, float]:
     """(loss, recall@k). Gold passages outside the candidates count as misses in recall."""
     model.eval()
     batch = collate(examples)
     scores = model(batch)
-    retrieved = [
-        ranked_pmids(row, e.chunk_idx, index)[:k] for row, e in zip(scores.numpy(), examples)
-    ]
+    retrieved = []
+    for row, example in zip(scores.numpy(), examples):
+        order = np.argsort(-row[: len(example.pmids)], kind="stable")
+        retrieved.append(list(dict.fromkeys(example.pmids[i] for i in order))[:k])
     recall = recall_at_k([list(q.relevant_pmids) for q in questions], retrieved, k)
     return float(per_positive_softmax(scores, batch.labels)), recall
 
 
+@dataclass
+class TrainingCorpus:
+    name: str
+    train: list[Question]
+    dev: list[Question]
+    builder: EvidenceBuilder
+
+
 def train_graph_ranker(
-    train_questions: list[Question],
-    dev_questions: list[Question],
-    builder: EvidenceBuilder,
+    corpora: list[TrainingCorpus],
     config: RankerTrainingConfig = RankerTrainingConfig(),
     log: Callable[[str], None] = print,
     on_epoch: Optional[Callable[[int, dict], None]] = None,
 ) -> tuple[GraphRanker, dict]:
+    """
+    Fits one ranker on the training questions of every corpus given. Its inputs mean the same
+    thing on any corpus, so a model trained on some corpora can rank one it has never seen.
+    Dev metrics are averaged over corpora, so a large one does not decide the checkpoint alone.
+    """
     random.seed(config.seed)
     torch.manual_seed(config.seed)
     rng = np.random.default_rng(config.seed)
 
-    def describe(questions):
+    def describe(corpus: TrainingCorpus, questions: list[Question]) -> list[Evidence]:
         return [
-            builder.build(q.question, config.candidate_k, set(q.relevant_pmids)) for q in questions
+            corpus.builder.build(q.question, config.candidate_k, set(q.relevant_pmids))
+            for q in questions
         ]
 
-    examples, dev_examples = describe(train_questions), describe(dev_questions)
-    learnable = [e for e in examples if e.labels.any()]
+    learnable, dev_examples = [], {}
+    for corpus in corpora:
+        examples = describe(corpus, corpus.train)
+        usable = [e for e in examples if e.labels.any()]
+        learnable += usable
+        dev_examples[corpus.name] = describe(corpus, corpus.dev)
+        log(
+            f"{corpus.name}: {len(usable)}/{len(examples)} train questions have a gold passage "
+            f"in the pool"
+        )
     if not learnable:
         raise ValueError("no training question has a gold passage among its candidates")
-    log(f"{len(learnable)}/{len(examples)} train questions have a gold passage in the pool")
 
     model = GraphRanker(
         config.hidden, config.heads, config.layers, config.dropout, config.use_relations
@@ -266,21 +276,24 @@ def train_graph_ranker(
     total_steps = config.epochs * math.ceil(len(learnable) / config.batch_size)
     step = 0
 
-    pool = [list(dict.fromkeys(builder.index.pmids[e.chunk_idx].tolist())) for e in dev_examples]
-    gold = [list(q.relevant_pmids) for q in dev_questions]
+    first_stage, ceiling = {}, {}
+    for corpus in corpora:
+        gold = [list(q.relevant_pmids) for q in corpus.dev]
+        pool = [list(dict.fromkeys(e.pmids)) for e in dev_examples[corpus.name]]
+        first_stage[corpus.name] = recall_at_k(
+            gold, [p[: config.eval_k] for p in pool], config.eval_k
+        )
+        ceiling[corpus.name] = recall_at_k(gold, pool, config.candidate_k)
     history = {
+        "corpora": [corpus.name for corpus in corpora],
         "epoch": [],
         "loss": [],
         "dev_loss": [],
         "dev_recall": [],
-        "first_stage_dev_recall": recall_at_k(
-            gold, [p[: config.eval_k] for p in pool], config.eval_k
-        ),
-        "dev_recall_ceiling": recall_at_k(gold, pool, config.candidate_k),
+        "first_stage_dev_recall": float(np.mean(list(first_stage.values()))),
+        "dev_recall_ceiling": float(np.mean(list(ceiling.values()))),
     }
-    log(
-        f"candidates in PageRank order: dev recall@{config.eval_k}={history['first_stage_dev_recall']:.4f}"
-    )
+    log(f"dev recall@{config.eval_k} of the PageRank order: {first_stage}")
     best_loss, best_state, best_recall, stale = math.inf, None, 0.0, 0
 
     for epoch in range(1, config.epochs + 1):
@@ -305,9 +318,10 @@ def train_graph_ranker(
                 for slow, fast in zip(average.parameters(), model.parameters()):
                     slow.lerp_(fast, 1 - keep)
 
-        dev_loss, recall = evaluate_ranker(
-            average, dev_examples, dev_questions, builder.index, config.eval_k
-        )
+        by_corpus = [
+            evaluate_ranker(average, dev_examples[c.name], c.dev, config.eval_k) for c in corpora
+        ]
+        dev_loss, recall = np.mean(by_corpus, axis=0).tolist()
         metrics = {"loss": float(np.mean(losses)), "dev_loss": dev_loss, "dev_recall": recall}
         history["epoch"].append(epoch)
         for name, value in metrics.items():

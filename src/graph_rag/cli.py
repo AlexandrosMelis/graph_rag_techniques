@@ -175,7 +175,12 @@ def train_adapter(
 
 @train_app.command("ranker")
 def train_ranker(
-    max_train_queries: Optional[int] = None,
+    corpora: str = typer.Option(
+        "",
+        help="Corpora to train on, comma-separated (default: the current one). Leave the "
+        "current corpus out to rank it without using its labels.",
+    ),
+    max_train_queries: Optional[int] = typer.Option(None, help="Per corpus."),
     param: list[str] = typer.Option([], "--param", "-p", help=PARAM_HELP),
     output_dir: Optional[Path] = None,
 ) -> None:
@@ -184,7 +189,9 @@ def train_ranker(
     from graph_rag.pipelines import training
 
     config = RankerTrainingConfig(**parse_overrides(param, RankerTrainingConfig))
-    _echo_json(training.train_ranker(config, max_train_queries, output_dir=output_dir))
+    _echo_json(
+        training.train_ranker(config, _csv(corpora), max_train_queries, output_dir=output_dir)
+    )
 
 
 @train_app.command("reranker")

@@ -47,6 +47,7 @@ LOG_FLOOR = 1e-9
 @dataclass
 class Evidence:
     chunk_idx: np.ndarray
+    pmids: list[str]  # passage of each candidate chunk
     features: np.ndarray  # (candidates, len(FEATURES)), raw values
     relations: np.ndarray  # (candidates, candidates, len(RELATIONS)), zero diagonal
     labels: Optional[np.ndarray] = None
@@ -142,10 +143,9 @@ class EvidenceBuilder:
             axis=1,
         ).astype(np.float32)
 
-        labels = None
-        if gold_pmids is not None:
-            labels = np.array([p in gold_pmids for p in self.index.pmids[idx].tolist()])
-        return Evidence(idx, features, self._relations(idx, link_weights > 0), labels)
+        pmids = self.index.pmids[idx].tolist()
+        labels = None if gold_pmids is None else np.array([p in gold_pmids for p in pmids], bool)
+        return Evidence(idx, pmids, features, self._relations(idx, link_weights > 0), labels)
 
     def _relations(self, idx: np.ndarray, in_question: np.ndarray) -> np.ndarray:
         touched: sp.csr_matrix = self.mentions[idx]

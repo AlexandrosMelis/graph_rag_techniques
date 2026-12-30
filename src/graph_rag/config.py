@@ -46,7 +46,10 @@ class Settings(BaseSettings):
     @property
     def corpus_dir(self) -> Path:
         """Everything derived from one corpus. BioASQ, the first one, sits at the top level."""
-        name = Path(self.corpus).stem
+        return self.dir_of(self.corpus)
+
+    def dir_of(self, corpus: str) -> Path:
+        name = Path(corpus).stem
         return self.data_dir if name == "bioasq" else self.data_dir / name
 
     @property
