@@ -8,27 +8,38 @@ from typing import Callable, Optional
 import pandas as pd
 
 from graph_rag.config import settings
-from graph_rag.data.bioasq import load_corpus
 from graph_rag.data.chunking import chunk_corpus
-from graph_rag.data.entities import GlinerEntityExtractor, MeshEntityExtractor
+from graph_rag.data.corpora import load_corpus, load_profile
+from graph_rag.data.entities import (
+    DEFAULT_GLINER_LABELS,
+    GlinerEntityExtractor,
+    LinkEntityExtractor,
+    MeshEntityExtractor,
+    TitleEntityExtractor,
+)
 from graph_rag.index.corpus_index import CorpusIndex
 from graph_rag.index.graph import build_corpus_graph
-from graph_rag.llm.embeddings import DEFAULT_EMBEDDING_MODEL, EmbeddingModel
+from graph_rag.llm.embeddings import EmbeddingModel
 from graph_rag.tracking import numeric_metrics, tracked_run
 
-ENTITY_SOURCES = ("mesh", "gliner", "none")
+ENTITY_SOURCES = ("mesh", "gliner", "titles", "links", "none")
+
+
+def _from_profile(name: str):
+    return field(default_factory=lambda: getattr(load_profile(), name))
 
 
 @dataclass
 class IndexConfig:
-    embedding_model: str = DEFAULT_EMBEDDING_MODEL
+    # Defaults come from the corpus profile.
+    embedding_model: str = _from_profile("embedding_model")
     query_prompt_name: Optional[str] = None
-    query_prefix: str = ""
+    query_prefix: str = _from_profile("query_prefix")
     document_prefix: str = ""
     device: str = "auto"
     chunk_size: int = 384
     chunk_overlap: int = 64
-    entities: str = "mesh"
+    entities: str = _from_profile("entities")  # comma-separated ENTITY_SOURCES
     max_entity_df: float = 0.05
     knn_k: int = 0
     limit: Optional[int] = None
@@ -36,8 +47,13 @@ class IndexConfig:
     index_dir: str = field(default_factory=lambda: str(settings.index_dir))
 
     def __post_init__(self):
-        if self.entities not in ENTITY_SOURCES:
-            raise ValueError(f"entities must be one of {ENTITY_SOURCES}, got {self.entities!r}")
+        unknown = set(self.entity_sources) - set(ENTITY_SOURCES)
+        if unknown:
+            raise ValueError(f"entities must be from {ENTITY_SOURCES}, got {self.entities!r}")
+
+    @property
+    def entity_sources(self) -> list[str]:
+        return [s.strip() for s in self.entities.split(",") if s.strip()]
 
 
 def mesh_cache_path() -> Path:
@@ -51,6 +67,8 @@ def load_passages(config: IndexConfig) -> pd.DataFrame:
 
 def fetch_mesh(config: IndexConfig, progress: Optional[Callable[[str], None]] = None) -> dict:
     """Fetch (or resume fetching) MeSH headings for every passage into the on-disk cache."""
+    if "mesh" not in config.entity_sources:
+        return {"pmids": 0, "with_mesh": 0}
     from graph_rag.data.pubmed import PubMedClient
 
     pmids = load_passages(config)["pmid"].tolist()
@@ -63,20 +81,38 @@ def fetch_mesh(config: IndexConfig, progress: Optional[Callable[[str], None]] = 
 
 
 def extract_entities(
-    config: IndexConfig, chunks: pd.DataFrame, progress: Optional[Callable[[str], None]]
+    config: IndexConfig,
+    corpus: pd.DataFrame,
+    chunks: pd.DataFrame,
+    progress: Optional[Callable[[str], None]],
 ) -> pd.DataFrame:
-    if config.entities == "mesh":
+    rows = [pd.DataFrame(columns=["chunk_id", "entity", "label"])]
+    for source in config.entity_sources:
+        if source != "none":
+            rows.append(_extract_from(source, corpus, chunks, progress))
+    return pd.concat(rows, ignore_index=True)
+
+
+def _extract_from(
+    source: str,
+    corpus: pd.DataFrame,
+    chunks: pd.DataFrame,
+    progress: Optional[Callable[[str], None]],
+) -> pd.DataFrame:
+    if source == "mesh":
         from graph_rag.data.pubmed import PubMedClient
 
         headings = PubMedClient().fetch_mesh_headings(
             chunks["pmid"].unique(), cache_path=mesh_cache_path()
         )
         return MeshEntityExtractor(headings).extract(chunks)
-    if config.entities == "gliner":
+    if source == "gliner":
         if progress:
             progress("running GLiNER")
-        return GlinerEntityExtractor().extract(chunks)
-    return pd.DataFrame(columns=["chunk_id", "entity", "label"])
+        labels = load_profile().gliner_labels or DEFAULT_GLINER_LABELS
+        return GlinerEntityExtractor(labels=labels).extract(chunks)
+    extractor = {"titles": TitleEntityExtractor, "links": LinkEntityExtractor}[source]
+    return extractor(corpus).extract(chunks)
 
 
 def export_to_neo4j(index: CorpusIndex, graph, include_knn: bool) -> None:
@@ -92,12 +128,14 @@ def export_to_neo4j(index: CorpusIndex, graph, include_knn: bool) -> None:
 
 
 def run(
-    config: IndexConfig = IndexConfig(),
+    config: Optional[IndexConfig] = None,
     log: Callable[[str], None] = print,
     progress: Optional[Callable[[str], None]] = None,
 ) -> dict:
+    config = config or IndexConfig()
     started = time.perf_counter()
-    with tracked_run("build_index", params=asdict(config)) as tracker:
+    params = {"corpus": load_profile().name, **asdict(config)}
+    with tracked_run("build_index", params=params) as tracker:
         corpus = load_passages(config)
         chunks = chunk_corpus(corpus, config.chunk_size, config.chunk_overlap)
         log(f"{len(corpus)} passages -> {len(chunks)} chunks")
@@ -128,7 +166,7 @@ def run(
         )
         index.save(config.index_dir)
 
-        entity_rows = extract_entities(config, chunks, progress)
+        entity_rows = extract_entities(config, corpus, chunks, progress)
         graph = build_corpus_graph(
             chunks,
             entity_rows,

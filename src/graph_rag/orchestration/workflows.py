@@ -45,7 +45,7 @@ class IndexCorpusWorkflow:
         )
         result = {"data": data}
 
-        if params.index.overrides.get("entities", "mesh") == "mesh":
+        if "mesh" in params.index.overrides.get("entities", "mesh"):
             self._stage = "fetch_mesh_headings"
             result["mesh"] = await workflow.execute_activity(
                 activities.fetch_mesh_headings,

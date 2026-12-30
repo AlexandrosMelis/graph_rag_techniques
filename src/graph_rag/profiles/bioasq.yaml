@@ -1,0 +1,10 @@
+# Biomedical questions over PubMed abstracts. Every passage is relevant to some question, so
+# the corpus has no true distractors.
+name: bioasq
+source: bioasq
+dataset: enelpol/rag-mini-bioasq
+revision: 8a845907dc1cff31d42fa6f7bb9c6eef5f3ae6f6
+entities: mesh
+embedding_model: neuml/pubmedbert-base-embeddings
+query_prefix: ""
+cross_encoder: ncbi/MedCPT-Cross-Encoder

@@ -1,0 +1,9 @@
+# Questions about financial regulation; provisions cite each other. Questions are generated.
+name: obliqa
+source: obliqa
+dataset: RegNLP/obliqadataset
+revision: c1b2c3c04aee1f6ce75f76106ce13af672d48e02
+entities: links
+train_questions: 1000
+dev_questions: 200
+test_questions: 400

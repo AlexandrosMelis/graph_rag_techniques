@@ -1,17 +1,11 @@
-"""Download rag-mini-bioasq at a pinned revision and write the train/dev/test splits."""
+"""Download the profile's corpus at a pinned revision and write the train/dev/test splits."""
 
 from typing import Callable
 
 import numpy as np
 
-from graph_rag.data.bioasq import (
-    DATASET_ID,
-    DATASET_REVISION,
-    download_dataset,
-    load_corpus,
-    load_questions,
-)
-from graph_rag.data.splits import make_splits, save_splits
+from graph_rag.data.corpora import fetch_corpus, load_profile, split_questions
+from graph_rag.data.splits import save_splits
 from graph_rag.tracking import numeric_metrics, tracked_run
 
 
@@ -21,25 +15,27 @@ def run(
     force_download: bool = False,
     log: Callable[[str], None] = print,
 ) -> dict:
+    profile = load_profile()
     params = {
-        "dataset": DATASET_ID,
-        "revision": DATASET_REVISION,
+        "corpus": profile.name,
+        "dataset": profile.dataset,
+        "revision": profile.revision,
         "dev_fraction": dev_fraction,
         "seed": seed,
     }
     with tracked_run("prepare_data", params=params) as tracker:
-        download_dataset(force=force_download)
-        splits = make_splits(load_questions("train"), load_questions("test"), dev_fraction, seed)
+        corpus, pools = fetch_corpus(profile, force=force_download)
+        splits = split_questions(pools, profile, dev_fraction, seed)
         save_splits(splits)
 
-        corpus_pmids = set(load_corpus()["pmid"])
+        corpus_pmids = set(corpus["pmid"])
         stats: dict = {"corpus_passages": len(corpus_pmids), "splits": {}}
         for name in ("train", "dev", "test"):
             questions = splits[name]
             gold = [p for q in questions for p in q.relevant_pmids]
             stats["splits"][name] = {
                 "questions": len(questions),
-                "gold_per_question": float(np.mean([len(q.relevant_pmids) for q in questions])),
+                "gold_per_question": len(gold) / max(1, len(questions)),
                 "gold_coverage": float(np.mean([p in corpus_pmids for p in gold])) if gold else 1.0,
             }
             s = stats["splits"][name]

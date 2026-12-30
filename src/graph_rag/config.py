@@ -22,6 +22,8 @@ class Settings(BaseSettings):
     )
 
     data_dir: Path = Field(PROJECT_DIR / "data", validation_alias="GRAPH_RAG_DATA_DIR")
+    # Built-in corpus profile name, or the path of a profile YAML file.
+    corpus: str = Field("bioasq", validation_alias="GRAPH_RAG_CORPUS")
 
     entrez_email: str | None = Field(None, validation_alias="ENTREZ_EMAIL")
     entrez_api_key: SecretStr | None = Field(None, validation_alias="ENTREZ_API_KEY")
@@ -42,32 +44,38 @@ class Settings(BaseSettings):
     temporal_task_queue: str = Field("graph-rag", validation_alias="TEMPORAL_TASK_QUEUE")
 
     @property
+    def corpus_dir(self) -> Path:
+        """Everything derived from one corpus. BioASQ, the first one, sits at the top level."""
+        name = Path(self.corpus).stem
+        return self.data_dir if name == "bioasq" else self.data_dir / name
+
+    @property
     def raw_dir(self) -> Path:
-        return self.data_dir / "raw"
+        return self.corpus_dir / "raw"
 
     @property
     def splits_dir(self) -> Path:
-        return self.data_dir / "splits"
+        return self.corpus_dir / "splits"
 
     @property
     def index_dir(self) -> Path:
-        return self.data_dir / "index"
+        return self.corpus_dir / "index"
 
     @property
     def external_dir(self) -> Path:
-        return self.data_dir / "external"
+        return self.corpus_dir / "external"
 
     @property
     def models_dir(self) -> Path:
-        return self.data_dir / "models"
+        return self.corpus_dir / "models"
 
     @property
     def results_dir(self) -> Path:
-        return self.data_dir / "results"
+        return self.corpus_dir / "results"
 
     @property
     def output_dir(self) -> Path:
-        return self.data_dir / "output"
+        return self.corpus_dir / "output"
 
     @property
     def mlflow_dir(self) -> Path:

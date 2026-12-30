@@ -1,0 +1,10 @@
+# Real search queries, mostly answered by one Wikipedia passage (HippoRAG sample).
+name: nq
+source: hipporag
+dataset: osunlp/HippoRAG_2
+revision: 5ec05b38deecc3318bb432c69865959c56058990
+source_args:
+  subset: nq_rear
+entities: titles
+train_questions: 400
+dev_questions: 200

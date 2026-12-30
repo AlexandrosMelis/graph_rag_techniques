@@ -39,7 +39,8 @@ class EvaluateInput:
     split: str = "dev"
     retrievers: list[str] = field(default_factory=lambda: ["bm25", "dense", "hybrid"])
     baselines: list[str] = field(default_factory=lambda: ["hybrid", "hybrid_ce"])
-    k_values: list[int] = field(default_factory=lambda: [1, 5, 10])
+    k_values: list[int] = field(default_factory=lambda: [1, 5, 10, 20])
+    compare_k: int = 10
     tune: bool = False
 
 

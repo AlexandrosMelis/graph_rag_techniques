@@ -137,16 +137,17 @@ graph_rag_techniques/
 ├── src/graph_rag/
 │   ├── cli.py                    # `graph-rag` command line
 │   ├── config.py                 # typed settings (pydantic-settings, .env)
+│   ├── profiles/                 # built-in corpus profiles (YAML)
 │   ├── tracking.py               # MLflow runs, metrics and artifacts
 │   ├── hub.py                    # Hugging Face Hub push/pull of trained artifacts
 │   ├── pipelines/                # prepare_data, build_index, training, evaluation run() functions
 │   ├── orchestration/            # Temporal workflows, activities, worker, client
-│   ├── data/                     # dataset download, splits, chunking, PubMed client, entity extraction
+│   ├── data/                     # corpus profiles and sources, splits, chunking, PubMed client, entity extraction
 │   ├── index/                    # CorpusIndex, CorpusGraph, entity linker
 │   ├── retrieval/                # retrievers + factory (named retrievers, dev tuning)
 │   ├── models/                   # query adapter, graph re-ranker, losses
 │   ├── gnn/                      # GNN node encoder (link prediction) for the RQ0 experiments
-│   ├── evaluation/               # metrics, runner, paired tests, traced RAG answerer, RAGAS
+│   ├── evaluation/               # metrics, runner, paired tests, graph audit, traced RAG answerer, RAGAS
 │   ├── graph/                    # Neo4j connection and exporter (exploration only)
 │   ├── llm/                      # embedding model, cross-encoder, chat models
 │   ├── visualization/            # t-SNE of text vs graph embeddings
@@ -170,6 +171,32 @@ The pipelines run without any of the services: tracking falls back to a local SQ
 
 ## Running
 
+### Choosing a corpus
+
+Each corpus is a small YAML profile that names its source, its graph and its models. `graph-rag corpora` lists the built-in ones; select one with an environment variable, and its data, index and models go to `data/<corpus>/` (BioASQ, the default, uses `data/` itself):
+
+```bash
+export GRAPH_RAG_CORPUS=2wiki
+```
+
+For your own documents, write a profile and point the variable at it:
+
+```yaml
+name: my-docs
+source: local
+source_args: {root: .}      # folder with corpus.jsonl and questions.jsonl, relative to this file
+entities: titles            # titles | links | gliner | mesh, comma-separated
+dev_questions: 200
+```
+
+`corpus.jsonl` holds `id`, `text` and optionally `title` and `links` (names of nodes the document belongs to or refers to). `questions.jsonl` holds `question`, `relevant_ids` and optionally `id`, `answer` and `split`.
+
+### Is a graph worth it?
+
+`graph-rag audit` answers that from a sample of labelled questions, after `data prepare` and `index build`. It reports how many missed passages the graph links to something already found, tries the graph on the sample, and recommends plain hybrid, the graph or (with `--with-cross-encoder`) a cross-encoder.
+
+### Commands
+
 Everything goes through the `graph-rag` CLI (`uv run graph-rag --help`). Training options can be overridden with `-p key=value`.
 
 ```bash
@@ -177,9 +204,9 @@ Everything goes through the `graph-rag` CLI (`uv run graph-rag --help`). Trainin
 uv run graph-rag data prepare
 
 # 2. index: chunks, embeddings, entity graph (MeSH via NCBI Entrez, cached and resumable)
-uv run graph-rag index build --entities mesh
+uv run graph-rag index build                  # entities and models come from the profile
 #    other embedders: --embedding-model Qwen/Qwen3-Embedding-0.6B -p query_prompt_name=query
-#    RQ0 ablation edges: --knn-k 10      general-domain entities: --entities gliner
+#    RQ0 ablation edges: --knn-k 10      other graphs: --entities titles,gliner
 
 # 3. learned components (train split, checkpoint picked on dev)
 uv run graph-rag train adapter -p epochs=20

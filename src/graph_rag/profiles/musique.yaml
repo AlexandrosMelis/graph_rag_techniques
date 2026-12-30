@@ -1,0 +1,10 @@
+# Two- to four-hop questions over Wikipedia (HippoRAG sample).
+name: musique
+source: hipporag
+dataset: osunlp/HippoRAG_2
+revision: 5ec05b38deecc3318bb432c69865959c56058990
+source_args:
+  subset: musique
+entities: titles
+train_questions: 400
+dev_questions: 200

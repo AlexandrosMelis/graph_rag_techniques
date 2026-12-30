@@ -73,7 +73,8 @@ def evaluate_retrieval(
     retrievers: Sequence[str] = ("bm25", "dense", "hybrid"),
     split: str = "dev",
     baselines: Sequence[str] = DEFAULT_BASELINES,
-    k_values: Sequence[int] = (1, 5, 10),
+    k_values: Sequence[int] = (1, 5, 10, 20),
+    compare_k: int = 10,
     tune_first: bool = False,
     tune_queries: int = 200,
     max_queries: Optional[int] = None,
@@ -86,6 +87,11 @@ def evaluate_retrieval(
     log: Callable[[str], None] = print,
     progress: Progress = None,
 ) -> dict:
+    """
+    Retrieves to the largest cutoff in `k_values`. Tuning, confidence intervals and the paired
+    tests all use `compare_k`, the cutoff the conclusions are about.
+    """
+    k_values = sorted({*k_values, compare_k})
     baselines = list(dict.fromkeys(baselines))
     names = list(dict.fromkeys([*(b for b in baselines if b not in retrievers), *retrievers]))
     unknown = [n for n in names if n not in RETRIEVERS]
@@ -103,13 +109,13 @@ def evaluate_retrieval(
     )
     timestamp = datetime.now().strftime("%Y%m%d_%H%M%S")
     output_dir = Path(output_dir or settings.results_dir / f"retrieval_{split}_{timestamp}")
-    ci_k = max(k_values)
 
     params = {
         "split": split,
         "retrievers": names,
         "baselines": baselines,
-        "k_values": list(k_values),
+        "k_values": k_values,
+        "compare_k": compare_k,
         "tune": tune_first,
         "queries": len(questions),
     }
@@ -119,24 +125,24 @@ def evaluate_retrieval(
             tuned = {}
             if tune_first and name in TUNING_GRIDS:
                 log(f"tuning {name} on {tune_queries} dev questions")
-                tuned, score = tune(factory, name, splits.dev[:tune_queries], k=ci_k, log=log)
-                log(f"  best {tuned} (dev recall@{ci_k}={score:.4f})")
+                tuned, score = tune(factory, name, splits.dev[:tune_queries], k=compare_k, log=log)
+                log(f"  best {tuned} (dev recall@{compare_k}={score:.4f})")
             results = run_retrieval(
                 questions,
                 factory.build(name, **tuned),
-                top_k=ci_k,
+                top_k=max(k_values),
                 output_dir=str(output_dir),
                 show_progress=progress is None,
                 progress=progress,
             )
-            summary = summarize_run(results, k_values, index=index, ci_k=ci_k)
+            summary = summarize_run(results, k_values, index=index, ci_k=compare_k)
             summary.update(retriever=name, params=tuned, split=split)
             runs[name] = results
             rows.append({"name": name, "summary": summary})
 
         for row in rows:
             row["summary"]["vs_baseline"] = {
-                name: compare_runs(runs[name], runs[row["name"]], k=ci_k)
+                name: compare_runs(runs[name], runs[row["name"]], k=compare_k)
                 for name in baselines
                 if name != row["name"]
             }
@@ -156,7 +162,7 @@ def evaluate_retrieval(
                     )
                 )
 
-        table = format_table(rows, ci_k)
+        table = format_table(rows, compare_k)
         (output_dir / "summary.md").write_text(table + "\n")
         (output_dir / "config.json").write_text(json.dumps(params, indent=2))
         parent.log_metrics({"recall_ceiling": rows[0]["summary"]["recall_ceiling"]})

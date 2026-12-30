@@ -1,0 +1,10 @@
+# Scientific claims checked against research abstracts (BEIR).
+name: scifact
+source: beir
+dataset: BeIR/scifact
+revision: b3b5335604bf5ee3c4447671af975ea25143d4f5
+source_args:
+  splits: [train, test]
+  qrels_revision: 2938d17dc3b09882fdb8c12bbbe2e2dc0e75a029
+entities: gliner
+dev_questions: 200

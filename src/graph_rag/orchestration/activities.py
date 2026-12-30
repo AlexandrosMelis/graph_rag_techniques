@@ -114,6 +114,7 @@ def evaluate_retrieval(params: EvaluateInput) -> dict:
         split=params.split,
         baselines=params.baselines,
         k_values=params.k_values,
+        compare_k=params.compare_k,
         tune_first=params.tune,
         log=_log,
         progress=_heartbeat,

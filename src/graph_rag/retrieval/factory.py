@@ -32,7 +32,7 @@ RETRIEVERS = {
 
 # Grids searched on the dev split by `tune`.
 TUNING_GRIDS: dict[str, dict[str, list]] = {
-    "ppr": {"damping": [0.3, 0.5, 0.7], "entity_seed_share": [0.0, 0.3, 0.6]},
+    "ppr": {"damping": [0.3, 0.5, 0.7, 0.85], "entity_seed_share": [0.0, 0.3, 0.6, 0.8]},
     "expand": {"decay": [0.3, 0.5, 0.8], "n_hops": [1, 2]},
     "entity": {"entity_weight": [0.1, 0.3, 0.5]},
 }
@@ -128,10 +128,11 @@ class RetrieverFactory:
                 self.index, self.encoder, adapter=adapter, space="graph", name="graph_space"
             )
         if name == "hybrid_ce":
-            from graph_rag.llm.reranker import DEFAULT_CROSS_ENCODER, CrossEncoderReranker
+            from graph_rag.data.corpora import load_profile
+            from graph_rag.llm.reranker import CrossEncoderReranker
             from graph_rag.retrieval.rerank import CrossEncoderScorer, RerankingRetriever
 
-            model = CrossEncoderReranker(self.cross_encoder or DEFAULT_CROSS_ENCODER)
+            model = CrossEncoderReranker(self.cross_encoder or load_profile().cross_encoder)
             return RerankingRetriever(
                 self.hybrid(),
                 CrossEncoderScorer(self.index, model),

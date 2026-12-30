@@ -1,0 +1,7 @@
+# Real customer questions over the Wix help centre; articles hyperlink each other.
+name: wixqa
+source: wixqa
+dataset: Wix/WixQA
+revision: d662dc42479c14e202eccd832f8c4b66a035c4cc
+entities: links
+train_questions: 1000

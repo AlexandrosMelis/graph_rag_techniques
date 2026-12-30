@@ -1,0 +1,10 @@
+# Two-hop questions over Wikipedia (HippoRAG sample).
+name: 2wiki
+source: hipporag
+dataset: osunlp/HippoRAG_2
+revision: 5ec05b38deecc3318bb432c69865959c56058990
+source_args:
+  subset: 2wikimultihopqa
+entities: titles
+train_questions: 400
+dev_questions: 200

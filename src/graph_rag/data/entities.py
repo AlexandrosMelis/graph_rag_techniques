@@ -1,9 +1,10 @@
 """
 Entity extraction for the corpus graph.
 
-Two sources: PubMed MeSH headings (curated, biomedical only, one set per passage)
-and GLiNER zero-shot NER (works on any text). Both produce (chunk_id, entity, label)
-rows; the graph builder deduplicates them.
+Four sources: PubMed MeSH headings (curated, biomedical only, one set per passage),
+GLiNER zero-shot NER (works on any text), passage titles named in other passages, and
+explicit references between passages (hyperlinks, citations). All produce
+(chunk_id, entity, label) rows; the graph builder deduplicates them.
 """
 
 import re
@@ -82,6 +83,63 @@ class MeshEntityExtractor:
                 entity = normalize_entity(clean_mesh_term(term))
                 if entity and not (self.drop_check_tags and entity in MESH_CHECK_TAGS):
                     rows.append((chunk_id, entity, "mesh"))
+        return pd.DataFrame(rows, columns=["chunk_id", "entity", "label"])
+
+
+class TitleEntityExtractor:
+    """
+    Links a passage to its own title and to every other passage title its text names, which
+    is what a wiki link records. Titles of three characters or fewer are ignored.
+    """
+
+    name = "titles"
+    _token = re.compile(r"[\w][\w\-'.&]*")
+    _max_words = 8
+
+    def __init__(self, corpus: pd.DataFrame):
+        self.title = dict(zip(corpus["pmid"], map(self.normalize_title, corpus["title"])))
+        # Sorted so that two titles with the same spelling always resolve to the same one.
+        self.vocabulary: dict[str, str] = {}
+        for title in sorted({t for t in self.title.values() if len(t) > 3}):
+            self.vocabulary.setdefault(" ".join(self._words(title)), title)
+
+    @staticmethod
+    def normalize_title(title: str) -> str:
+        """Drop a trailing disambiguation such as `(1994 film)`."""
+        return normalize_entity(re.sub(r"\s*\(.*?\)\s*$", "", title))
+
+    def _words(self, text: str) -> list[str]:
+        return [normalize_entity(w) for w in self._token.findall(text.lower())]
+
+    def extract(self, chunks: pd.DataFrame) -> pd.DataFrame:
+        rows = []
+        for chunk_id, pmid, text in zip(chunks["chunk_id"], chunks["pmid"], chunks["text"]):
+            found = {self.title.get(pmid, "")}
+            words = self._words(text)
+            for n in range(1, self._max_words + 1):
+                for i in range(len(words) - n + 1):
+                    found.add(self.vocabulary.get(" ".join(words[i : i + n]), ""))
+            rows.extend((chunk_id, title, "title") for title in sorted(found - {""}))
+        return pd.DataFrame(rows, columns=["chunk_id", "entity", "label"])
+
+
+class LinkEntityExtractor:
+    """Attach each passage's explicit references (`links` column) to all of its chunks."""
+
+    name = "links"
+
+    def __init__(self, corpus: pd.DataFrame):
+        self.links = {
+            pmid: sorted({normalize_entity(link) for link in links} - {""})
+            for pmid, links in zip(corpus["pmid"], corpus["links"])
+        }
+
+    def extract(self, chunks: pd.DataFrame) -> pd.DataFrame:
+        rows = [
+            (chunk_id, link, "link")
+            for chunk_id, pmid in zip(chunks["chunk_id"], chunks["pmid"])
+            for link in self.links.get(pmid, [])
+        ]
         return pd.DataFrame(rows, columns=["chunk_id", "entity", "label"])
 
 

@@ -87,6 +87,30 @@ def _echo_json(data) -> None:
     typer.echo(json.dumps(data, indent=2, default=str))
 
 
+@app.command("corpora")
+def list_corpora() -> None:
+    """List the built-in corpus profiles (select one with GRAPH_RAG_CORPUS)."""
+    from graph_rag.data.corpora import available_profiles, load_profile
+
+    for name in available_profiles():
+        profile = load_profile(name)
+        typer.echo(f"{name:<12} {profile.dataset:<26} graph from: {profile.entities}")
+
+
+@app.command("audit")
+def audit(
+    sample: int = typer.Option(200, help="Dev questions to use."),
+    k: int = typer.Option(5, help="Recall cutoff the advice is about."),
+    with_cross_encoder: bool = typer.Option(False, help="Also try the cross-encoder (slow)."),
+    cross_encoder: Optional[str] = None,
+    output: Optional[Path] = None,
+) -> None:
+    """Estimate from a labelled sample whether graph retrieval helps on this corpus."""
+    from graph_rag.pipelines import audit as pipeline
+
+    pipeline.run(sample, k, with_cross_encoder, cross_encoder, output=output)
+
+
 @app.command("retrievers")
 def list_retrievers() -> None:
     """List the retrievers `evaluate retrieval` can build."""
@@ -106,7 +130,9 @@ def data_prepare(dev_fraction: float = 0.1, seed: int = 42, force_download: bool
 @index_app.command("build")
 def index_build(
     param: list[str] = typer.Option([], "--param", "-p", help=PARAM_HELP),
-    entities: str = typer.Option("mesh", help="Entity source: mesh | gliner | none."),
+    entities: Optional[str] = typer.Option(
+        None, help="mesh, gliner, titles, links or none; comma-separated (default: the profile's)."
+    ),
     embedding_model: Optional[str] = typer.Option(None, help="Sentence-transformers model id."),
     knn_k: int = typer.Option(0, help="Embedding kNN edges per chunk (RQ0 ablation only)."),
     limit: Optional[int] = typer.Option(None, help="Only index the first N passages."),
@@ -116,7 +142,9 @@ def index_build(
     from graph_rag.pipelines import build_index
 
     overrides = parse_overrides(param, build_index.IndexConfig)
-    overrides.update(entities=entities, knn_k=knn_k, limit=limit, export_neo4j=export_neo4j)
+    overrides.update(knn_k=knn_k, limit=limit, export_neo4j=export_neo4j)
+    if entities:
+        overrides["entities"] = entities
     if embedding_model:
         overrides["embedding_model"] = embedding_model
     build_index.run(build_index.IndexConfig(**overrides))
@@ -179,7 +207,8 @@ def evaluate_retrieval(
     retrievers: str = typer.Option("bm25,dense,hybrid", help="Comma-separated retriever names."),
     split: str = typer.Option("dev", help="dev while iterating, test for final numbers."),
     baselines: str = typer.Option("hybrid,hybrid_ce", help=BASELINES_HELP),
-    k: str = typer.Option("1,5,10", help="Cutoffs, comma-separated."),
+    k: str = typer.Option("1,5,10,20", help="Cutoffs, comma-separated."),
+    compare_k: int = typer.Option(10, help="Cutoff for tuning, intervals and paired tests."),
     tune: bool = typer.Option(False, help="Tune ppr/expand/entity on dev first."),
     tune_queries: int = 200,
     max_queries: Optional[int] = None,
@@ -197,6 +226,7 @@ def evaluate_retrieval(
         split=split,
         baselines=_csv(baselines),
         k_values=[int(v) for v in _csv(k)],
+        compare_k=compare_k,
         tune_first=tune,
         tune_queries=tune_queries,
         max_queries=max_queries,
