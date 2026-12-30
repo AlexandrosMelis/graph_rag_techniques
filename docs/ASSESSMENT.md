@@ -76,6 +76,8 @@ All five have since been addressed; their line numbers refer to the code before 
 
 ## Recommended final project: a graph retrieval audit
 
+> **Update:** the link rule below failed on the next corpus it was tried on. See [AUDIT.md](AUDIT.md) for what happened and the version now being tested.
+
 **The question it answers:** "Will graph retrieval help on my documents, and is it worth building?"
 
 **Input:** a corpus and about 200 real questions with known correct documents.
