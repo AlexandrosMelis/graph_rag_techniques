@@ -9,7 +9,7 @@ from graph_rag.models.graph_reranker import (
     GraphReranker,
     GraphRerankerScorer,
     RerankerTrainingConfig,
-    grouped_info_nce,
+    grouped_loss,
     train_graph_reranker,
 )
 from graph_rag.models.losses import multi_positive_info_nce
@@ -91,9 +91,10 @@ def test_graph_reranker_trains_and_scores(index, graph, encoder, questions, tmp_
     assert config_dict["candidate_k"] == 5
 
 
-def test_grouped_info_nce_handles_ragged_batches():
+@pytest.mark.parametrize("name", ["info_nce", "per_gold"])
+def test_grouped_loss_handles_ragged_batches(name):
     scores = torch.tensor([1.0, 0.0, 0.5, 2.0, 0.1])
     labels = torch.tensor([1.0, 0.0, 0.0, 0.0, 1.0])
     batch = torch.tensor([0, 0, 1, 1, 1])
-    loss = grouped_info_nce(scores, labels, batch)
+    loss = grouped_loss(scores, labels, batch, name)
     assert torch.isfinite(loss) and loss > 0

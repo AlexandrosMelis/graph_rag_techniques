@@ -32,7 +32,7 @@ from graph_rag.evaluation.metrics import recall_at_k
 from graph_rag.index.corpus_index import CorpusIndex, TextEncoder
 from graph_rag.index.graph import CorpusGraph
 from graph_rag.index.linking import EntityLinker
-from graph_rag.models.losses import multi_positive_info_nce
+from graph_rag.models.losses import multi_positive_info_nce, per_positive_softmax
 from graph_rag.retrieval.base import BaseRetriever, Hit, minmax
 
 SCALAR_FEATURES = ("dense_score", "reciprocal_rank", "first_stage_score", "entity_coverage")
@@ -174,12 +174,15 @@ class GraphRerankerScorer:
         return self.model(self.builder.build(query, hits)).numpy()
 
 
-def grouped_info_nce(
-    scores: torch.Tensor, labels: torch.Tensor, batch: torch.Tensor
+LOSSES = {"info_nce": multi_positive_info_nce, "per_gold": per_positive_softmax}
+
+
+def grouped_loss(
+    scores: torch.Tensor, labels: torch.Tensor, batch: torch.Tensor, loss: str = "info_nce"
 ) -> torch.Tensor:
     dense_scores, mask = to_dense_batch(scores.unsqueeze(-1), batch, fill_value=float("-inf"))
     dense_labels, _ = to_dense_batch(labels.unsqueeze(-1), batch, fill_value=0.0)
-    return multi_positive_info_nce(dense_scores.squeeze(-1), dense_labels.squeeze(-1) > 0)
+    return LOSSES[loss](dense_scores.squeeze(-1), dense_labels.squeeze(-1) > 0)
 
 
 FIRST_STAGES = ("ppr", "hybrid")
@@ -192,6 +195,8 @@ class RerankerTrainingConfig:
     first_stage: str = "ppr"
     ppr_damping: float = 0.7
     ppr_entity_seed_share: float = 0.6
+    # `info_nce` is the original loss; `per_gold` is the one graph_ranker uses.
+    loss: str = "info_nce"
     candidate_k: int = 50
     hidden: int = 128
     heads: int = 4
@@ -208,6 +213,8 @@ class RerankerTrainingConfig:
     def __post_init__(self):
         if self.first_stage not in FIRST_STAGES:
             raise ValueError(f"first_stage must be one of {FIRST_STAGES}, got {self.first_stage!r}")
+        if self.loss not in LOSSES:
+            raise ValueError(f"loss must be one of {sorted(LOSSES)}, got {self.loss!r}")
 
     def first_stage_params(self) -> dict:
         """Keyword arguments for `RetrieverFactory.build(first_stage, ...)`."""
@@ -301,7 +308,7 @@ def train_graph_reranker(
         model.train()
         losses = []
         for batch in loader:
-            loss = grouped_info_nce(model(batch), batch.y, batch.batch)
+            loss = grouped_loss(model(batch), batch.y, batch.batch, config.loss)
             optimizer.zero_grad()
             loss.backward()
             optimizer.step()
