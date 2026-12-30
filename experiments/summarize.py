@@ -76,14 +76,14 @@ def main_table(corpora: list[str]) -> None:
 
         recall = {n: score(n, "recall", 5) for n in runs}
         print(f"\n### {corpus} ({recall['hybrid'].shape[1]} test questions)\n")
-        print("| retriever | recall@5 | nDCG@5 | recall@20 | vs hybrid | vs hybrid_ce |")
-        print("|---|---|---|---|---|---|")
+        print("| retriever | recall@5 | nDCG@5 | recall@20 | vs dense | vs hybrid | vs hybrid_ce |")
+        print("|---|---|---|---|---|---|---|")
         for n in runs:
             means = recall[n].mean(axis=1)
             spread = f" ± {means.std(ddof=1):.3f}" if len(means) > 1 else ""
             print(
                 f"| {n} | {means.mean():.3f}{spread} | {score(n, 'ndcg', 5).mean():.3f} | "
-                f"{score(n, 'recall', 20).mean():.3f} | {difference(n, 'hybrid')} | "
+                f"{score(n, 'recall', 20).mean():.3f} | {difference(n, 'dense')} | {difference(n, 'hybrid')} | "
                 f"{difference(n, 'hybrid_ce')} |"
             )
         ranker, zero, no_links, new_loss, original = TRAINED  # same order as the table
