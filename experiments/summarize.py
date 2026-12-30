@@ -86,7 +86,7 @@ def main_table(corpora: list[str]) -> None:
                 f"{score(n, 'recall', 20).mean():.3f} | {difference(n, 'hybrid')} | "
                 f"{difference(n, 'hybrid_ce')} |"
             )
-        ranker, no_links, zero, new_loss, original = TRAINED
+        ranker, zero, no_links, new_loss, original = TRAINED  # same order as the table
         for title, a, b in (
             ("Links between candidates", ranker, no_links),
             ("Labels from this corpus", ranker, zero),
