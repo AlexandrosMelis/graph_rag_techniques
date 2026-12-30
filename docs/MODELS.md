@@ -30,13 +30,13 @@ Recall@5 over 600 questions per corpus (the first 400 training and 200 dev quest
 | PageRank order of the candidates | 0.787 | 0.839 | 0.526 |
 | MiniLM cross-encoder on the same candidates | 0.717 | 0.867 | 0.590 |
 | Original model | 0.899 | 0.915 | 0.563 |
-| Original model, new loss | 0.960 | 0.943 | running |
+| Original model, new loss | 0.960 | 0.943 | 0.600 |
 | New transformer, no links between candidates (one seed) | 0.954 | 0.936 | 0.614 |
 | **New transformer** | **0.969** | **0.953** | **0.610** |
 | Gradient-boosted trees on the same inputs | 0.962 | 0.947 | 0.623 |
 | New transformer trained on the *other* corpora only | 0.952 | 0.948 | 0.589 |
 
-- **On 2Wiki the loss is the largest single cause.** It takes the original model from 0.899 to 0.960.
+- **The loss is the largest single cause on all three.** Alone it recovers 0.061 of the 0.070 gained on 2Wiki, 0.028 of 0.038 on HotpotQA and 0.037 of 0.047 on MuSiQue. The rest of the redesign adds about 0.01, and makes the model independent of the embedder.
 - **Transformer and trees tie:** +0.000 (95% interval -0.004 to +0.005) over the three corpora. Without labels from the target corpus the transformer is ahead by 0.005 (-0.000 to +0.010) over four. It was kept because it is no worse there and needs no extra dependency.
 - **Links between candidates** help on 2Wiki and HotpotQA and do nothing on MuSiQue.
 - **No labels are needed from the target corpus** to get most of the gain. On WixQA, the only non-Wikipedia corpus here, the same model scores 0.679 on 200 real questions; hybrid search gets 0.652 among the same candidates.
