@@ -308,5 +308,36 @@
    }
   },
   "recommendation": "hybrid"
+ },
+ "bioasq": {
+  "corpus": "bioasq",
+  "questions": 200,
+  "k": 5,
+  "created": "2026-12-31T13:14:49+00:00",
+  "graph_from": "mesh",
+  "embedding_model": "neuml/pubmedbert-base-embeddings",
+  "hybrid_recall@5": 0.4504444470968678,
+  "missed": 0.5495555529031323,
+  "linked": 0.08270932705316814,
+  "neighbours_median": 14.0,
+  "link_rule": "ppr",
+  "pilots": {
+   "ppr": {
+    "gain": -0.0029738615143026902,
+    "ci_low": -0.0058717415754180454,
+    "ci_high": -0.000748663101604278,
+    "params": {
+     "damping": 0.5,
+     "entity_seed_share": 0.0
+    }
+   },
+   "hybrid_ce": {
+    "gain": 0.0926152692436802,
+    "ci_low": 0.05445466168041385,
+    "ci_high": 0.1325009864472283,
+    "params": {}
+   }
+  },
+  "recommendation": "hybrid_ce"
  }
 }

@@ -53,10 +53,11 @@ Made on dev questions only and committed on 31 December 2026, before the five un
 | musique | 15.1% | ppr | -0.000 [-0.012, +0.011] | +0.059 [+0.027, +0.091] | **hybrid_ce** |
 | wixqa | 19.2% | ppr | -0.018 [-0.037, +0.000] | +0.005 [-0.046, +0.055] | **hybrid** |
 | obliqa | 4.1% | hybrid | -0.002 [-0.009, +0.006] | +0.033 [-0.007, +0.072] | **hybrid** |
+| bioasq (added later) | 8.3% | ppr | -0.003 [-0.006, -0.001] | +0.093 [+0.054, +0.133] | **hybrid_ce** |
 
-The link rule recommends a graph for nine of the ten corpora, including all five unseen ones; only ObliQA, with 4.1%, falls below its threshold. The pilot recommends one only for 2Wiki.
+Of the first ten, the link rule recommends a graph for nine, including all five unseen ones; only ObliQA, with 4.1%, falls below its threshold. The pilot recommends one only for 2Wiki.
 
-BioASQ is not included yet: its index has not been built. That leaves ten corpora instead of the planned eleven.
+BioASQ, the eleventh, was audited later the same day, because its index took hours to build. Its row was committed before these models were run on its test split. An early version of this code had already been tested on BioASQ, so it does not count as blind either.
 
 ## Results
 
