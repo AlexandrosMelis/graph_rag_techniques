@@ -49,7 +49,7 @@ def main(corpora: list[str]) -> None:
         ran = set(pd.read_csv(base / "dense_retrieval_results.csv", dtype={"id": str}).id)
         questions = [
             q
-            for q in load_splits().test
+            for q in load_splits(settings.splits_dir).test
             if q.id in ran and normalize(q.answer) not in (["yes"], ["no"], [])
         ]
         score = {n: found(base / f"{n}_retrieval_results.csv", questions, text) for n in BASELINES}

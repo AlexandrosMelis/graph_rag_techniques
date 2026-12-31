@@ -176,11 +176,11 @@ Share of test questions whose short answer literally appears in the top five pas
 
 | corpus | questions | dense | hybrid | hybrid_ce | ppr | ranker, no labels | vs best |
 |---|---|---|---|---|---|---|---|
-| 2wiki | 0 | nan | nan | nan | nan | nan | dense: +nan [+nan, +nan] |
-| hotpotqa | 0 | nan | nan | nan | nan | nan | dense: +nan [+nan, +nan] |
-| musique | 0 | nan | nan | nan | nan | nan | dense: +nan [+nan, +nan] |
-| nq | 64 | 0.000 | 0.000 | 0.000 | 0.000 | 0.000 | dense: +0.000 [+0.000, +0.000] |
-| popqa | 0 | nan | nan | nan | nan | nan | dense: +nan [+nan, +nan] |
+| 2wiki | 351 | 0.641 | 0.627 | 0.672 | 0.801 | 0.948 | hybrid_ce: +0.275 [+0.227, +0.324] |
+| hotpotqa | 373 | 0.828 | 0.818 | 0.890 | 0.858 | 0.900 | hybrid_ce: +0.010 [-0.023, +0.042] |
+| musique | 399 | 0.333 | 0.353 | 0.439 | 0.353 | 0.449 | hybrid_ce: +0.010 [-0.039, +0.059] |
+| nq | 399 | 0.805 | 0.789 | 0.820 | 0.792 | 0.802 | hybrid_ce: -0.018 [-0.042, +0.005] |
+| popqa | 399 | 0.807 | 0.792 | 0.802 | 0.792 | 0.799 | dense: -0.008 [-0.026, +0.008] |
 
 - **PopQA:** 0.107 more recall than the best simple method, and the answer is present no more often. The recall gain there should not be sold as a gain for users.
 - **2Wiki:** the answer is present for 95% of questions instead of 67%.
