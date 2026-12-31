@@ -24,6 +24,7 @@ RETRIEVERS = {
     "dense_adapter": "dense with the trained query adapter",
     "hybrid": "BM25 + dense fused with RRF",
     "hybrid_ce": "hybrid, re-ranked by a cross-encoder",
+    "ppr_ce": "ppr candidates, re-ranked by a cross-encoder",
     "ppr": "personalized PageRank over the chunk-entity graph, seeded by hybrid + query entities",
     "expand": "hybrid, then relevance propagation to graph neighbours",
     "entity": "dense search restricted to chunks mentioning query entities",
@@ -145,17 +146,18 @@ class RetrieverFactory:
             return DenseRetriever(
                 self.index, self.encoder, adapter=adapter, space="graph", name="graph_space"
             )
-        if name == "hybrid_ce":
+        if name in ("hybrid_ce", "ppr_ce"):
             from graph_rag.data.corpora import load_profile
             from graph_rag.llm.reranker import CrossEncoderReranker
             from graph_rag.retrieval.rerank import CrossEncoderScorer, RerankingRetriever
 
+            candidate_k = params.pop("candidate_k", 50)
             model = CrossEncoderReranker(self.cross_encoder or load_profile().cross_encoder)
             return RerankingRetriever(
-                self.hybrid(),
+                self.hybrid() if name == "hybrid_ce" else self.build("ppr", **params),
                 CrossEncoderScorer(self.index, model),
-                candidate_k=params.get("candidate_k", 50),
-                name="hybrid_ce",
+                candidate_k=candidate_k,
+                name=name,
             )
         if name == "ppr":
             from graph_rag.retrieval.pagerank import PersonalizedPageRankRetriever

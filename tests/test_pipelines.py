@@ -36,11 +36,24 @@ def test_default_baselines_are_hybrid_and_cross_encoder(toy_artifacts, tmp_path,
 
     monkeypatch.setattr("graph_rag.llm.reranker.CrossEncoderReranker", FakeCrossEncoder)
     result = evaluation.evaluate_retrieval(
-        retrievers=["ppr"], split="dev", k_values=[1, 3], output_dir=tmp_path, log=lambda _: None
+        retrievers=["ppr", "ppr_ce"],
+        split="dev",
+        k_values=[1, 3],
+        output_dir=tmp_path,
+        log=lambda _: None,
     )
-    assert list(result["metrics"]) == ["hybrid", "hybrid_ce", "ppr"]
+    assert list(result["metrics"]) == ["hybrid", "hybrid_ce", "ppr", "ppr_ce"]
     ppr = json.loads((tmp_path / "ppr_summary.json").read_text())
     assert set(ppr["vs_baseline"]) == {"hybrid", "hybrid_ce"}
+
+
+def test_cross_encoder_reads_the_candidates_it_is_named_after(index, graph, encoder, monkeypatch):
+    monkeypatch.setattr("graph_rag.llm.reranker.CrossEncoderReranker", lambda model_name: None)
+    built = factory.RetrieverFactory(index, encoder, graph)
+    assert built.build("hybrid_ce").first_stage.name == "hybrid"
+    retriever = built.build("ppr_ce", damping=0.7, candidate_k=4)
+    assert (retriever.name, retriever.candidate_k) == ("ppr_ce", 4)
+    assert (retriever.first_stage.name, retriever.first_stage.damping) == ("ppr", 0.7)
 
 
 @pytest.mark.parametrize("first_stage", ["ppr", "hybrid"])
