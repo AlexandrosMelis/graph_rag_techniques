@@ -236,6 +236,8 @@ The gain comes from the passages. On the 79 questions where only the ranker foun
 
 Ranker against dense: +0.020 [-0.025, +0.065] right answers, +0.032 [-0.009, +0.074] F1. No clear difference, as predicted: the 0.107 more recall is mostly pages the reader did not need.
 
+Replies are scored against the first accepted answer only. Counting every accepted spelling raises all rows (dense 0.705, ranker 0.725) and leaves the difference at +0.020 [-0.025, +0.065].
+
 ## BioASQ: plan and predictions
 
 Written on 31 December, after an early run of the first version of this code on BioASQ (hybrid and PageRank equal at 0.64 recall@10, the original re-ranker 0.012 higher with one seed; see [ASSESSMENT.md](ASSESSMENT.md)) and before the new ranker was run on it. 400 test questions, MeSH headings as the graph, PubMedBERT embeddings, MedCPT as the cross-encoder, three seeds. "No labels" is the ranker trained on the five development corpora.
