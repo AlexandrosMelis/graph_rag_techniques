@@ -185,3 +185,23 @@ Share of test questions whose short answer literally appears in the top five pas
 - **PopQA:** 0.107 more recall than the best simple method, and the answer is present no more often. The recall gain there should not be sold as a gain for users.
 - **2Wiki:** the answer is present for 95% of questions instead of 67%.
 - **HotpotQA, MuSiQue, NQ:** no clear difference from hybrid with a cross-encoder.
+
+## Speed
+
+Median time per question on an idle 4-core CPU without a GPU, 2Wiki, fresh questions for every method.
+
+| dense | hybrid | PageRank | ranker | hybrid + MiniLM | hybrid + bge-reranker-base |
+|---|---|---|---|---|---|
+| 0.12 s | 0.06 s | 0.12 s | 0.10 s | 1.1 s | 6.8 s |
+
+Most of the first four is embedding the question, so differences between them are noise. The ranker is about 11 times faster than the small cross-encoder and 67 times faster than the strong one. A GPU would narrow this gap.
+
+## Answer quality: plan and predictions
+
+Written on 31 December, before any answer was generated. The same small reader (Qwen2.5-1.5B-Instruct, 4-bit) answers the first 200 test questions of 2Wiki, HotpotQA, MuSiQue and PopQA from each method's top five passages. No passages and exactly the labelled passages give the lower and upper bounds. The ranker is seed 1, trained without labels from the corpus. The measure is whether the reply contains the right answer; token F1 is secondary.
+
+1. **2Wiki:** more right answers with the ranker than with hybrid + cross-encoder, with an interval above zero.
+2. **HotpotQA and MuSiQue:** no clear difference from hybrid + cross-encoder.
+3. **PopQA:** no clear difference from dense search, in spite of 0.107 more recall.
+
+If 1 fails, better retrieval has not been shown to give better answers, and the project's claim stops at retrieval.

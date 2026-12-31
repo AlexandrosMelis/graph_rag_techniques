@@ -75,6 +75,7 @@ def main() -> None:
     parser.add_argument("--top-k", type=int, default=5)
     parser.add_argument("--passage-words", type=int, default=220)
     parser.add_argument("--max-tokens", type=int, default=24)
+    parser.add_argument("--baseline", default="hybrid", help="run the others are compared with")
     parser.add_argument("--long-answers", action="store_true")
     parser.add_argument("--threads", type=int, default=4)
     parser.add_argument("--output", type=Path, required=True)
@@ -145,10 +146,10 @@ def main() -> None:
     summary = {}
     for name, frame in table.items():
         summary[name] = frame.mean().round(4).to_dict()
-        if name not in ("closed_book", "gold", "hybrid"):
+        if name not in ("closed_book", "gold", args.baseline):
             for metric in ("contains", "f1"):
-                summary[name][f"{metric}_vs_hybrid"] = paired_bootstrap_test(
-                    table["hybrid"][metric].to_numpy(), frame[metric].to_numpy()
+                summary[name][f"{metric}_vs_{args.baseline}"] = paired_bootstrap_test(
+                    table[args.baseline][metric].to_numpy(), frame[metric].to_numpy()
                 )
     summary["seconds_per_answer"] = float(np.mean([r["seconds"] for r in done.values()]))
     args.output.with_suffix(".summary.json").write_text(json.dumps(summary, indent=2) + "\n")
