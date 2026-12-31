@@ -54,6 +54,6 @@ Made on dev questions only and committed on 31 December 2026, before the five un
 | wixqa | 19.2% | ppr | -0.018 [-0.037, +0.000] | +0.005 [-0.046, +0.055] | **hybrid** |
 | obliqa | 4.1% | hybrid | -0.002 [-0.009, +0.006] | +0.033 [-0.007, +0.072] | **hybrid** |
 
-The link rule recommends a graph for all ten corpora, so it does not separate them. The pilot recommends one only for 2Wiki.
+The link rule recommends a graph for nine of the ten corpora, including all five unseen ones; only ObliQA, with 4.1%, falls below its threshold. The pilot recommends one only for 2Wiki.
 
 BioASQ is not included yet: its index has not been built. That leaves ten corpora instead of the planned eleven.
