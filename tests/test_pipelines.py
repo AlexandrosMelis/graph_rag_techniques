@@ -3,6 +3,7 @@ import json
 import numpy as np
 import pytest
 
+from graph_rag.models.graph_ranker import RankerTrainingConfig
 from graph_rag.models.graph_reranker import RerankerTrainingConfig
 from graph_rag.pipelines import evaluation, training
 from graph_rag.retrieval import factory
@@ -51,9 +52,12 @@ def test_cross_encoder_reads_the_candidates_it_is_named_after(index, graph, enco
     monkeypatch.setattr("graph_rag.llm.reranker.CrossEncoderReranker", lambda model_name: None)
     built = factory.RetrieverFactory(index, encoder, graph)
     assert built.build("hybrid_ce").first_stage.name == "hybrid"
-    retriever = built.build("ppr_ce", damping=0.7, candidate_k=4)
+    retriever = built.build("ppr_ce", candidate_k=4)
     assert (retriever.name, retriever.candidate_k) == ("ppr_ce", 4)
-    assert (retriever.first_stage.name, retriever.first_stage.damping) == ("ppr", 0.7)
+    walk, ranker = retriever.first_stage, RankerTrainingConfig()
+    assert walk.name == "ppr"
+    assert (walk.damping, walk.entity_seed_share) == (ranker.damping, ranker.entity_seed_share)
+    assert built.build("ppr_ce", damping=0.3).first_stage.damping == 0.3
 
 
 @pytest.mark.parametrize("first_stage", ["ppr", "hybrid"])

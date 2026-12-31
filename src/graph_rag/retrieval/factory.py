@@ -24,7 +24,7 @@ RETRIEVERS = {
     "dense_adapter": "dense with the trained query adapter",
     "hybrid": "BM25 + dense fused with RRF",
     "hybrid_ce": "hybrid, re-ranked by a cross-encoder",
-    "ppr_ce": "ppr candidates, re-ranked by a cross-encoder",
+    "ppr_ce": "the graph ranker's candidates, re-ranked by a cross-encoder",
     "ppr": "personalized PageRank over the chunk-entity graph, seeded by hybrid + query entities",
     "expand": "hybrid, then relevance propagation to graph neighbours",
     "entity": "dense search restricted to chunks mentioning query entities",
@@ -153,8 +153,17 @@ class RetrieverFactory:
 
             candidate_k = params.pop("candidate_k", 50)
             model = CrossEncoderReranker(self.cross_encoder or load_profile().cross_encoder)
+            if name == "hybrid_ce":
+                first_stage = self.hybrid()
+            else:  # the same candidates as graph_ranker, so the two compare only the ordering
+                from graph_rag.models.graph_ranker import RankerTrainingConfig
+
+                walk = {
+                    k: getattr(RankerTrainingConfig, k) for k in ("damping", "entity_seed_share")
+                }
+                first_stage = self.build("ppr", **{**walk, **params})
             return RerankingRetriever(
-                self.hybrid() if name == "hybrid_ce" else self.build("ppr", **params),
+                first_stage,
                 CrossEncoderScorer(self.index, model),
                 candidate_k=candidate_k,
                 name=name,

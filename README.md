@@ -137,7 +137,7 @@ There are no question nodes and no relevance edges: questions and their gold pas
 | `dense` | cosine search over chunk embeddings | none |
 | `hybrid` | BM25 + dense with reciprocal rank fusion | none |
 | `hybrid_ce` | hybrid, re-ranked by a cross-encoder (named in the corpus profile) | none |
-| `ppr_ce` | the PageRank candidates, re-ranked by the same cross-encoder | none |
+| `ppr_ce` | the graph ranker's candidates, re-ranked by the same cross-encoder | none |
 | `dense_adapter` | dense with a low-rank residual query adapter (identity at init, ~98k params) | train split |
 | `ppr` | personalized PageRank over the chunk-entity graph, seeded by hybrid hits and query entities | tuned on dev |
 | `expand` | hybrid, then relevance propagation to graph neighbours | tuned on dev |
