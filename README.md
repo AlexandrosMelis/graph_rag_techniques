@@ -20,19 +20,20 @@ Recall@5 on test questions the models never saw, up to 400 per corpus. "Ranker" 
 | NQ | web search questions | 0.691 | 0.685 | -0.006 [-0.032, +0.020] |
 | SciFact | scientific claims | 0.774 | 0.767 | -0.007 [-0.029, +0.014] |
 | MultiHop-RAG | needs several news articles | 0.709 | 0.700 | -0.009 [-0.028, +0.009] |
+| BioASQ | biomedical research questions | **0.569** | 0.509 | **-0.060** [-0.078, -0.042] |
 
 \* PopQA counts two passages per question as relevant, and the first usually states the answer already. The extra recall does not put the answer in front of the reader more often.
 
-- **When does a graph help?** Clearly on two of ten corpora, 2WikiMultiHopQA and PopQA. Both build their questions by following a relation from one entity to another. HotpotQA and MuSiQue also need several passages, yet the gain there is not clear: on HotpotQA a cross-encoder over text search already finds 92%. "Multi-hop" alone does not predict a gain.
+- **When does a graph help?** Clearly on two of eleven corpora, 2WikiMultiHopQA and PopQA. Both build their questions by following a relation from one entity to another. HotpotQA and MuSiQue also need several passages, yet the gain there is not clear: on HotpotQA a cross-encoder over text search already finds 92%. "Multi-hop" alone does not predict a gain.
 - **The gain on 2Wiki needs the graph twice.** The graph finds the passages, and the ranker uses it again to sort them. A strong cross-encoder given the same candidates reaches only 0.786 recall@5, against 0.952. The difference is in the relevant pages the question does not name: the cross-encoder finds 33% of them, the ranker 86%.
-- **It is a safe default.** Which text method is best changes from corpus to corpus. The ranker was not clearly below the best one on any of the ten.
+- **It is not always a safe default.** The best text method changes from corpus to corpus, and on ten of eleven the ranker was level with it or better. On BioASQ it was clearly worse than a cross-encoder, even when trained on BioASQ (-0.032 [-0.052, -0.012]).
 - **Better passages gave better answers on 2Wiki.** With a small open reader model, right answers rise from 28.5% to 44.5% against hybrid search with a cross-encoder (+16 points, interval +9 to +23). Perfect passages give 51%.
 - **No clear change in answers on the other three.** PopQA, HotpotQA and MuSiQue each show 2 to 3 points more right answers, and every interval includes zero.
-- **It is fast.** 0.10 s per question on a 4-core CPU, against 1.1 s with a small cross-encoder and 6.8 s with a strong one.
-- **Can you tell in advance whether a graph will help? Not with the two methods tried.** Counting links between passages is not informative, and a pilot on 200 labelled questions did not beat a fixed choice on unseen corpora.
+- **It is fast.** On 2Wiki, 0.10 s per question on a 4-core CPU, against 1.1 s with a small cross-encoder and 6.8 s with a strong one. On BioASQ, the largest collection, it takes 0.5 s.
+- **Can you tell in advance whether a graph will help? Not with the two methods tried.** Counting links between passages is not informative, and a pilot on 200 labelled questions did not beat a fixed choice on the five unseen corpora. On BioASQ the pilot did pick the right method, the cross-encoder.
 - **The training loss mattered most.** The original model's loss was satisfied by one correct passage per question. Fixing that alone gave most of the improvement over the original model on 2Wiki.
 
-**Limits.** The collections are small, from 609 to 13,012 passages, so these results say little about millions of documents. The two clear gains are on benchmarks whose questions were generated from relations between Wikipedia entities; the gain on real support questions (WixQA) is not proven. Answer quality was measured with one small reader model. The cross-encoder is `bge-reranker-base` for the five corpora used in development (2Wiki, WixQA, MuSiQue, HotpotQA, ObliQA) and the smaller `ms-marco-MiniLM-L6-v2` for the other five.
+**Limits.** The collections are small, from 609 to 40,181 passages, so these results say little about millions of documents. The two clear gains are on benchmarks whose questions were generated from relations between Wikipedia entities; the gain on real support questions (WixQA) is not proven. Answer quality was measured with one small reader model. The cross-encoder is `bge-reranker-base` for the five corpora used in development (2Wiki, WixQA, MuSiQue, HotpotQA, ObliQA) the medical `MedCPT` for BioASQ, and the smaller `ms-marco-MiniLM-L6-v2` for the other five.
 
 Predictions were committed before the test runs, including the ones that turned out wrong. Details:
 
@@ -50,8 +51,8 @@ Predictions were committed before the test runs, including the ones that turned 
 |---|---|---|
 | RQ0 | Do embedding-similarity (kNN) graphs add anything beyond the embedder? | No: -0.001, -0.007 and -0.002 recall@5 on 2Wiki, HotpotQA and MuSiQue. |
 | RQ1 | Which edges help which questions? | Shared titles and entities help questions that cross from one page to another, most of all on 2Wiki. Edges between chunks of one document add nothing. |
-| RQ2 | Does a learned graph ranker beat training-free propagation (PPR), and how close is it to a cross-encoder? | It beats PPR on 2Wiki, HotpotQA and MuSiQue, and is level with or above the cross-encoder at a small fraction of its time. |
-| RQ3 | Can it work without labels from the target corpus? | Yes, trained on other corpora. Labels add 0.014 on 2Wiki and 0.015 on HotpotQA, and nothing clear on the other three. |
+| RQ2 | Does a learned graph ranker beat training-free propagation (PPR), and how close is it to a cross-encoder? | It beats PPR on 2Wiki, HotpotQA, MuSiQue and BioASQ. It is level with or above the cross-encoder at a small fraction of its time, except on BioASQ, where it is below. |
+| RQ3 | Can it work without labels from the target corpus? | Yes, trained on other corpora. Labels add 0.014 on 2Wiki, 0.015 on HotpotQA and 0.028 on BioASQ, and nothing clear on the other three. |
 
 ## How it works
 

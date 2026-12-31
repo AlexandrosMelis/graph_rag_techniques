@@ -162,7 +162,7 @@ Average over 5 corpora, each counting once:
 
 **Prediction 3, "clearly beats hybrid on MultiHop-RAG only": wrong.** It gains nothing on MultiHop-RAG and clearly beats hybrid on PopQA and NQ, and by a very small margin on NFCorpus.
 
-**Prediction 4, "a safe default": holds as written, but the average leans on PopQA.** The ranker's average is above every fixed choice, and it is not clearly below the best one on any corpus. Without PopQA, the average gain is:
+**Prediction 4, "a safe default": holds on these five, but the average leans on PopQA.** The ranker's average is above every fixed choice, and it is not clearly below the best one on any of the five. It did not hold on [BioASQ](#bioasq-results), tested later. BM25 alone, run afterwards as a check, is not the best simple method on any of these. Without PopQA, the average gain is:
 
   ranker - always dense      +0.016 [+0.004, +0.028]
   ranker - always hybrid     +0.006 [-0.003, +0.016]
@@ -212,6 +212,8 @@ Median time per question on an idle 4-core CPU without a GPU, 2Wiki, fresh quest
 | 0.12 s | 0.06 s | 0.12 s | 0.10 s | 1.1 s | 6.8 s |
 
 Most of the first four is embedding the question, so differences between them are noise. The ranker is about 11 times faster than the small cross-encoder and 67 times faster than the strong one. A GPU would narrow this gap.
+
+The ranker slows down as the collection grows: 0.51 s on BioASQ (40,181 passages, against 0.13 s for hybrid), because its walks cover the whole graph.
 
 ## Answer quality: plan and predictions
 
@@ -295,3 +297,41 @@ Written on 31 December, after an early run of the first version of this code on 
 4. **Neither** clearly beats hybrid with MedCPT, which was trained on PubMed search logs.
 
 Most questions have many relevant passages (8.7 on average), so recall@5 has a low ceiling here; nDCG@5 is reported next to it.
+
+## BioASQ: results
+
+`hybrid_ce` is hybrid search re-ranked by MedCPT.
+
+| retriever | recall@5 | nDCG@5 | recall@20 | vs dense | vs hybrid | vs hybrid_ce |
+|---|---|---|---|---|---|---|
+| bm25 | 0.517 | 0.739 | 0.754 | +0.149 [+0.116, +0.182] | +0.035 [+0.014, +0.057] | -0.052 [-0.075, -0.030] |
+| dense | 0.369 | 0.538 | 0.572 |  | -0.113 [-0.139, -0.089] | -0.201 [-0.231, -0.171] |
+| hybrid | 0.482 | 0.690 | 0.743 | +0.113 [+0.089, +0.139] |  | -0.087 [-0.110, -0.066] |
+| hybrid_ce | 0.569 | 0.794 | 0.814 | +0.201 [+0.171, +0.231] | +0.087 [+0.066, +0.110] |  |
+| ppr | 0.483 | 0.690 | 0.745 | +0.114 [+0.089, +0.140] | +0.000 [-0.001, +0.002] | -0.087 [-0.109, -0.065] |
+| graph_ranker | 0.537 ± 0.005 | 0.759 | 0.767 | +0.169 [+0.139, +0.199] | +0.055 [+0.038, +0.073] | -0.032 [-0.052, -0.012] |
+| graph_ranker, no labels from this corpus | 0.509 ± 0.003 | 0.716 | 0.759 | +0.141 [+0.114, +0.168] | +0.027 [+0.015, +0.041] | -0.060 [-0.078, -0.042] |
+| graph_ranker, no links between candidates | 0.532 ± 0.002 | 0.753 | 0.764 | +0.163 [+0.134, +0.193] | +0.050 [+0.035, +0.066] | -0.037 [-0.057, -0.018] |
+| original re-ranker, new loss | 0.505 ± 0.001 | 0.711 | 0.756 | +0.137 [+0.111, +0.164] | +0.023 [+0.007, +0.039] | -0.064 [-0.086, -0.044] |
+| original re-ranker | 0.496 ± 0.005 | 0.699 | 0.745 | +0.127 [+0.102, +0.153] | +0.014 [+0.000, +0.027] | -0.074 [-0.094, -0.054] |
+
+Links between candidates: +0.005 [-0.004, +0.014]
+
+Labels from this corpus: +0.028 [+0.014, +0.042]
+
+New loss on the original model: +0.010 [+0.000, +0.018]
+
+New ranker over the original with the new loss: +0.032 [+0.015, +0.050]
+
+1. **PageRank makes no difference: right.** +0.000 [-0.001, +0.002].
+2. **With labels, above hybrid by less than 0.03: wrong.** The gain is larger, +0.055 [+0.038, +0.073].
+3. **Without labels, within 0.02 of hybrid: wrong.** It is +0.027 [+0.015, +0.041] above.
+4. **Neither beats hybrid with MedCPT: right.** Both are clearly below it, by 0.032 with labels and 0.060 without. The small general cross-encoder, MiniLM, is above both as well (0.557).
+
+The four verdicts are the same in nDCG@5.
+
+**The graph is not what helps here.** PageRank adds nothing, and links between candidates add nothing clear (+0.005 [-0.004, +0.014]). Keyword search alone beats hybrid on this corpus (+0.035 [+0.014, +0.057]), because the dense model is weak (0.369) and hybrid counts both equally. The ranker can weigh the two differently, which probably explains most of its gain. Without labels it is level with BM25 in recall (-0.008 [-0.026, +0.010]) and slightly below it in nDCG@5 (-0.024 [-0.042, -0.005]); with labels it is slightly above (+0.020 [+0.004, +0.036]).
+
+**The "safe default" claim is dropped.** [MODELS.md](MODELS.md) said what would follow if prediction 4 there failed. It held on the five corpora it named, but BioASQ is a sixth corpus on which the ranker without labels was tested, and there it is clearly below the best simple method. The ranker is for questions that follow relations between linked pages. Where the graph adds nothing and time allows it, as here, a cross-encoder is the better choice.
+
+BioASQ has a known weakness as a test: every one of its passages is relevant to some question in the dataset, so it has no real distractors.

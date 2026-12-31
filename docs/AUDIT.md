@@ -69,10 +69,11 @@ Why there was so little to win: on none of the five did plain PageRank move test
 
 What still holds:
 
-- **The link rule is not informative.** It says "graph" for nine of ten corpora, and test recall improves by more than 0.01 on three of those nine. Counting links does not show whether a graph helps.
-- **The pilot reads the sign correctly more often:** 8 of 10 corpora, against 4 of 10 for the link rule. "Always hybrid" gets 7 of 10, so this too is weak evidence.
-- **Over all ten corpora** the pilot beats always hybrid by 0.017 (+0.014 to +0.021), but most of that is 2Wiki, which was already known.
-- **The learned ranker makes the choice less important.** Used everywhere without labels, it is 0.030 above the pilot's choices on the unseen corpora (+0.021 to +0.039), or 0.005 (-0.005 to +0.015) without PopQA. See [RESULTS.md](RESULTS.md) for why PopQA should be read separately.
+- **The link rule is not informative.** It says "graph" for ten of eleven corpora, and test recall improves by more than 0.01 on three of those ten. Counting links does not show whether a graph helps.
+- **The pilot reads the sign correctly more often:** 9 of 11 corpora, against 4 of 11 for the link rule. "Always hybrid" gets 8 of 11, so this too is weak evidence.
+- **Over all eleven corpora** the pilot beats every fixed choice, the best of them by 0.011 (+0.007 to +0.016). Nearly all of that comes from corpora that were already known: 2Wiki, where it picks the graph, and MuSiQue and BioASQ, where it picks the cross-encoder. The unseen corpora carry the conclusion, so this does not change it.
+- **BioASQ is the clearest case for running a pilot.** The link rule says "graph", which adds nothing. The pilot says "cross-encoder", which adds 0.075.
+- **The learned ranker makes the choice less important, but does not remove it.** Used everywhere without labels, it is 0.030 above the pilot's choices on the unseen corpora (+0.021 to +0.039), or 0.005 (-0.005 to +0.015) without PopQA. On BioASQ it is 0.048 below the pilot's choice. See [RESULTS.md](RESULTS.md) for why PopQA should be read separately.
 
 | corpus | unseen | linked | pilot_gain | test_interval | ce_gain | link_rule | pilot | best |
 |---|---|---|---|---|---|---|---|---|
@@ -86,6 +87,7 @@ What still holds:
 | musique | False | 0.151 | -0.0 | +0.012 [+0.001, +0.023] | 0.052 | ppr | hybrid_ce | hybrid_ce |
 | wixqa | False | 0.192 | -0.018 | -0.005 [-0.015, +0.000] | 0.047 | ppr | hybrid | hybrid_ce |
 | obliqa | False | 0.041 | -0.002 | +0.000 [-0.010, +0.010] | -0.001 | hybrid | hybrid | hybrid |
+| bioasq | False | 0.083 | -0.003 | +0.000 [-0.001, +0.002] | 0.075 | ppr | hybrid_ce | hybrid_ce |
 
 ```
 unseen corpora (n=5): mean regret in recall@5
@@ -100,15 +102,15 @@ unseen corpora (n=5): mean regret in recall@5
     link rule        0.0025   1/5
     pilot            0.0029   4/5
 
-all corpora (n=10): mean regret in recall@5
-  always hybrid      0.0267
-  always ppr         0.0144
-  always hybrid_ce   0.0246
-  link rule          0.0144
-  pilot              0.0094
+all corpora (n=11): mean regret in recall@5
+  always hybrid      0.0311
+  always ppr         0.0199
+  always hybrid_ce   0.0223
+  link rule          0.0199
+  pilot              0.0086
   graph or hybrid only: regret, and agreement with the test gain
-    always hybrid    0.0142   7/10
-    always ppr       0.0019   3/10
-    link rule        0.0019   4/10
-    pilot            0.0027   8/10
+    always hybrid    0.0129   8/11
+    always ppr       0.0017   3/11
+    link rule        0.0017   4/11
+    pilot            0.0025   9/11
 ```

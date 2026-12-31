@@ -13,23 +13,22 @@ Updated 31 December 2026. The first version of this page planned five phases bef
 | Can the gain be told in advance? | [AUDIT.md](AUDIT.md): not with the link count or the pilot |
 | Where the 2Wiki gain comes from | [RESULTS.md](RESULTS.md#where-the-2wiki-gain-comes-from): the graph finds the passages, and a cross-encoder cannot sort them |
 | Speed on CPU | [RESULTS.md](RESULTS.md#speed) |
+| BioASQ, the thesis's original corpus, with the new models | [RESULTS.md](RESULTS.md#bioasq-results): the graph adds nothing, and a cross-encoder beats the ranker |
 | Answer quality on 2Wiki, PopQA, HotpotQA and MuSiQue | [RESULTS.md](RESULTS.md#answer-quality-results): 16 points more right answers on 2Wiki, no clear change on the other three |
-
-## Running
-
-- BioASQ, the thesis's original corpus, with the new models. Predictions are committed in [RESULTS.md](RESULTS.md#bioasq-plan-and-predictions).
 
 ## Left, in order of value
 
-1. **A larger reader.** Answer quality uses a 1.5B model, which answers only half of the 2Wiki questions even with perfect passages. A stronger reader could widen or close the gap.
-2. **A corpus of real questions that cross documents.** The clear gains are on benchmarks whose questions were generated from links or relations. WixQA is the closest real case, and its gain over dense search is not proven with 200 questions.
-3. **Latency on a GPU.** The cross-encoder's main cost shrinks there, and with it part of the ranker's advantage.
-4. **Synthetic training questions**, for corpora unlike the five the ranker was trained on.
+1. **The cross-encoder's score as an input to the ranker.** The two fail in different places: on 2Wiki the cross-encoder misses pages the question does not name, and on BioASQ the ranker is 0.032 to 0.060 recall@5 below it. One model with both signals could cover both, at the cross-encoder's cost.
+2. **A larger reader.** Answer quality uses a 1.5B model, which answers only half of the 2Wiki questions even with perfect passages. A stronger reader could widen or close the gap.
+3. **A corpus of real questions that cross documents.** The clear gains are on benchmarks whose questions were generated from links or relations. WixQA is the closest real case, and its gain over dense search is not proven with 200 questions.
+4. **Latency on a GPU.** The cross-encoder's main cost shrinks there, and with it part of the ranker's advantage.
+5. **Synthetic training questions**, for corpora unlike the five the ranker was trained on.
 
 ## Dropped
 
-- **Automatic router between text and graph search.** The ranker is not clearly worse than the best text method on any corpus tested, so there is little left for a router to win.
+- **Automatic router that picks a method for each question.** The first reason given here, that the ranker is never clearly worse than text search, turned out wrong on BioASQ. A router is still not planned, because item 1 above is simpler and aims at the same gap.
 - **Approximate search (HNSW).** Exhaustive search is fast enough below about 100,000 passages.
+- **Long answers on WixQA.** They were in the plan and were not run. The small reader and word overlap would say little about answers that are whole procedures; this needs a larger reader first.
 - **Publishing the trained models** until the results are final.
 
 ## Engineering debt (do when touched)

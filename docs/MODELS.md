@@ -69,3 +69,5 @@ What would change the claim:
 - If the ranker does not beat hybrid with the cross-encoder on 2Wiki, the graph was making up for weak text models, and the thesis has to say so.
 - If the interval of the average gain over hybrid on the five unseen corpora includes zero, "works on a new corpus without labels" is limited to multi-hop questions over linked text.
 - If prediction 4 fails, the ranker is a specialist for multi-hop questions, not a safe default.
+
+Outcomes are in [RESULTS.md](RESULTS.md). Prediction 4 held on the five unseen corpora. On BioASQ, tested afterwards, the ranker is clearly below a cross-encoder, so the project no longer calls it a safe default.
