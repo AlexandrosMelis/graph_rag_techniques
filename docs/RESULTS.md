@@ -180,7 +180,7 @@ Is the graph's part only to find the passages, so that any good re-ranker could 
 | graph | **ranker, no labels** | **0.952** | **0.943** | 0.987 |
 
 - **The graph finds the passages.** The right ones in the top 20 go from 0.802 to 0.988.
-- **The cross-encoder cannot use them.** Graph candidates add only 0.035 recall@5 [+0.024, +0.048], and it orders them worse than plain PageRank does (-0.056 [-0.081, -0.031]). A likely reason: it reads one passage at a time next to the question, and the second page of a two-step question often does not mention what the question asks about.
+- **The cross-encoder cannot use them.** Graph candidates add only 0.035 recall@5 [+0.024, +0.048], and it orders them worse than plain PageRank does (-0.056 [-0.081, -0.031]). It reads one passage at a time next to the question, so it misses pages the question does not name. Of the 605 labelled pages whose title appears in the question, it puts all in the top five. Of the 365 others it finds 33%, and the ranker (seed 1) finds 86%.
 - **The ranker sorts them best.** On the same candidates it is 0.166 [+0.142, +0.190] above the cross-encoder. It sees how each candidate is connected, not only what it says.
 
 So on 2Wiki the gain needs both parts: candidates from the graph, and an order that uses the graph.
