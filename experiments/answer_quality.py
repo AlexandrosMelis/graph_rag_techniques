@@ -3,7 +3,10 @@ Do better passages give better answers? One small local reader answers the same 
 from each retriever's top passages.
 
     GRAPH_RAG_CORPUS=2wiki python experiments/answer_quality.py --model qwen2.5-1.5b.gguf \\
-        --runs results/main:hybrid,hybrid_ce,ppr results/rr_entity_1:graph_reranker
+        --runs results/main:hybrid,hybrid_ce,ppr results/own_1:graph_ranker=ranker \\
+        results/zero_1:graph_ranker=ranker_no_labels --output answers.jsonl
+
+`name=label` renames a run, so two versions of one retriever can be compared.
 
 Reads the per-query CSVs that `graph-rag evaluate retrieval` wrote. `closed_book` (no passages)
 and `gold` (exactly the relevant passages) bound what retrieval can change. Short answers are
@@ -65,7 +68,9 @@ def scores(prediction: str, truth: str) -> dict[str, float]:
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--model", required=True, help="GGUF file")
-    parser.add_argument("--runs", nargs="+", required=True, help="results dir:retriever,...")
+    parser.add_argument(
+        "--runs", nargs="+", required=True, help="results dir:retriever[=label],..."
+    )
     parser.add_argument("--questions", type=int, default=100)
     parser.add_argument("--top-k", type=int, default=5)
     parser.add_argument("--passage-words", type=int, default=220)
@@ -86,10 +91,11 @@ def main() -> None:
     }
     for spec in args.runs:
         directory, names = spec.rsplit(":", 1)
-        for name in names.split(","):
+        for entry in names.split(","):
+            name, _, label = entry.partition("=")
             path = settings.corpus_dir / directory / f"{name}_retrieval_results.csv"
             run = pd.read_csv(path, dtype={"id": str})
-            contexts[name] = {
+            contexts[label or name] = {
                 i: ast.literal_eval(p)[: args.top_k] for i, p in zip(run.id, run.retrieved_pmids)
             }
 

@@ -60,7 +60,12 @@ Predictions, written before the runs:
 2. On WixQA and ObliQA it is within 0.03 of hybrid.
 3. Of the unseen corpora, it clearly beats hybrid on MultiHop-RAG only. NQ, PopQA, SciFact and NFCorpus are mostly single-passage questions, where the graph has little to add.
 
+Added on 31 December, after the five development corpora were tested and before any unseen corpus was. On those five the best method without a graph kept changing (dense, hybrid or cross-encoder), and the ranker without labels was level with it or above it each time. So, on the unseen corpora:
+
+4. The ranker without labels has a higher average recall@5 than always dense, always hybrid and always hybrid with the cross-encoder, and is not clearly below the best of the three on any corpus (no interval entirely below zero). NQ is where I expect this to fail first: the MiniLM cross-encoder was trained on web search questions much like it.
+
 What would change the claim:
 
 - If the ranker does not beat hybrid with the cross-encoder on 2Wiki, the graph was making up for weak text models, and the thesis has to say so.
 - If the interval of the average gain over hybrid on the five unseen corpora includes zero, "works on a new corpus without labels" is limited to multi-hop questions over linked text.
+- If prediction 4 fails, the ranker is a specialist for multi-hop questions, not a safe default.

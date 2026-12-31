@@ -2,6 +2,7 @@
 Tables from saved runs. Reads only what `graph-rag` wrote under the data directory.
 
     python experiments/summarize.py main 2wiki hotpotqa musique wixqa
+    python experiments/summarize.py unseen nq popqa multihoprag scifact nfcorpus
     python experiments/summarize.py audit 2wiki nq popqa ...
 
 `main` expects results/main (untrained retrievers) and results/<prefix>_<seed> for the trained
@@ -53,10 +54,12 @@ UNTRAINED = ("bm25", "dense", "hybrid", "hybrid_ce", "ppr")
 def main_table(corpora: list[str]) -> None:
     for corpus in corpora:
         root = results_dir(corpus)
+        # The unseen corpora have no results/main: their baselines are the audit's validation runs.
+        untrained = root / ("main" if (root / "main").exists() else "validation")
         runs = {
             name: [path]
             for name in UNTRAINED
-            if (path := root / "main" / f"{name}_retrieval_results.csv").exists()
+            if (path := untrained / f"{name}_retrieval_results.csv").exists()
         }
         for label, (prefix, retriever) in TRAINED.items():
             seeds = sorted(root.glob(f"{prefix}_[0-9]/{retriever}_retrieval_results.csv"))
@@ -95,6 +98,40 @@ def main_table(corpora: list[str]) -> None:
         ):
             if a in runs and b in runs:
                 print(f"\n{title}: {difference(a, b)}")
+
+
+def unseen_table(corpora: list[str]) -> None:
+    """Predictions 3 and 4 of docs/MODELS.md: one ranker, no labels, on corpora it never saw."""
+    fixed = ("dense", "hybrid", "hybrid_ce")
+    recall = {}
+    for corpus in corpora:
+        root = results_dir(corpus)
+        recall[corpus] = {
+            n: load(root / "validation" / f"{n}_retrieval_results.csv") for n in fixed
+        }
+        seeds = sorted(root.glob("zero_[0-9]/graph_ranker_retrieval_results.csv"))
+        recall[corpus]["ranker"] = np.stack([load(p) for p in seeds]).mean(axis=0)
+    print("| corpus | questions | " + " | ".join((*fixed, "ranker")) + " | vs hybrid | vs best |")
+    print("|---" * 8 + "|")
+    for corpus, r in recall.items():
+        best = max(fixed, key=lambda n: r[n].mean())
+        print(
+            f"| {corpus} | {len(r['ranker'])} | "
+            + " | ".join(f"{r[n].mean():.3f}" for n in (*fixed, "ranker"))
+            + f" | {interval(paired_bootstrap_test(r['hybrid'], r['ranker']))}"
+            + f" | {best}: {interval(paired_bootstrap_test(r[best], r['ranker']))} |"
+        )
+    print(f"\nAverage over {len(recall)} corpora, each counting once:")
+    rng = np.random.default_rng(42)
+    for n in fixed:
+        differences = [r["ranker"] - r[n] for r in recall.values()]
+        draws = np.mean(
+            [d[rng.integers(len(d), size=(10_000, len(d)))].mean(axis=1) for d in differences],
+            axis=0,
+        )
+        low, high = np.percentile(draws, [2.5, 97.5])
+        mean = np.mean([d.mean() for d in differences])
+        print(f"  ranker - always {n:<10} {mean:+.3f} [{low:+.3f}, {high:+.3f}]")
 
 
 def audit_table(corpora: list[str]) -> None:
@@ -155,4 +192,4 @@ def audit_table(corpora: list[str]) -> None:
 
 
 if __name__ == "__main__":
-    {"main": main_table, "audit": audit_table}[sys.argv[1]](sys.argv[2:])
+    {"main": main_table, "unseen": unseen_table, "audit": audit_table}[sys.argv[1]](sys.argv[2:])
