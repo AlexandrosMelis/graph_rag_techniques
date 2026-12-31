@@ -224,6 +224,18 @@ Ranker against hybrid + cross-encoder: +0.160 [+0.090, +0.230] right answers, +0
 
 The gain comes from the passages. On the 79 questions where only the ranker found every labelled passage, right answers go from 0.127 to 0.430. On the 119 questions where both or neither did, they go from 0.395 to 0.462. This split was made after seeing the result.
 
+### PopQA: prediction 3 holds
+
+| passages given to the reader | right answers | token F1 |
+|---|---|---|
+| none | 0.075 | 0.066 |
+| dense | 0.635 | 0.554 |
+| hybrid + small cross-encoder | 0.605 | 0.545 |
+| ranker, no labels | 0.655 | 0.585 |
+| exactly the labelled passages | 0.750 | 0.724 |
+
+Ranker against dense: +0.020 [-0.025, +0.065] right answers, +0.032 [-0.009, +0.074] F1. No clear difference, as predicted: the 0.107 more recall is mostly pages the reader did not need.
+
 ## BioASQ: plan and predictions
 
 Written on 31 December, after an early run of the first version of this code on BioASQ (hybrid and PageRank equal at 0.64 recall@10, the original re-ranker 0.012 higher with one seed; see [ASSESSMENT.md](ASSESSMENT.md)) and before the new ranker was run on it. 400 test questions, MeSH headings as the graph, PubMedBERT embeddings, MedCPT as the cross-encoder, three seeds. "No labels" is the ranker trained on the five development corpora.
