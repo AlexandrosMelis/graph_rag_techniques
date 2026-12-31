@@ -168,6 +168,23 @@ Average over 5 corpora, each counting once:
   ranker - always hybrid     +0.006 [-0.003, +0.016]
   ranker - always hybrid_ce  +0.025 [+0.012, +0.038]
 
+## Where the 2Wiki gain comes from
+
+Is the graph's part only to find the passages, so that any good re-ranker could sort them? To test this, the strong cross-encoder was given the ranker's own candidates. Added after the main runs, with no prediction made. 400 test questions.
+
+| candidates from | sorted by | recall@5 | nDCG@5 | recall@20 |
+|---|---|---|---|---|
+| text search | cross-encoder | 0.751 | 0.799 | 0.802 |
+| graph | cross-encoder | 0.786 | 0.821 | 0.921 |
+| graph | PageRank | 0.842 | 0.788 | 0.988 |
+| graph | **ranker, no labels** | **0.952** | **0.943** | 0.987 |
+
+- **The graph finds the passages.** The right ones in the top 20 go from 0.802 to 0.988.
+- **The cross-encoder cannot use them.** Graph candidates add only 0.035 recall@5 [+0.024, +0.048], and it orders them worse than plain PageRank does (-0.056 [-0.081, -0.031]). A likely reason: it reads one passage at a time next to the question, and the second page of a two-step question often does not mention what the question asks about.
+- **The ranker sorts them best.** On the same candidates it is 0.166 [+0.142, +0.190] above the cross-encoder. It sees how each candidate is connected, not only what it says.
+
+So on 2Wiki the gain needs both parts: candidates from the graph, and an order that uses the graph.
+
 ## Does better recall put the answer in front of the reader?
 
 Added after the runs, because the PopQA gain looked too good. Every PopQA question has two labelled passages: the page of the subject and the page of the answer ("Endre Bálint" and "Budapest"). In the development examples inspected, the ranker's extra finds were the second page, while the first already states the answer.
@@ -217,12 +234,16 @@ Share of replies that contain the right answer, 200 questions per corpus. Differ
 | none | 0.165 | 0.176 |
 | hybrid | 0.280 | 0.277 |
 | hybrid + cross-encoder | 0.285 | 0.302 |
+| PageRank † | 0.335 | 0.341 |
+| cross-encoder on the ranker's candidates † | 0.325 | 0.329 |
 | **ranker, no labels** | **0.445** | **0.449** |
 | exactly the labelled passages | 0.510 | 0.500 |
 
 Ranker against hybrid + cross-encoder: +0.160 [+0.090, +0.230] right answers, +0.148 [+0.085, +0.211] F1. The ranker gets most of the way to the upper bound this small reader reaches with perfect passages.
 
 The gain comes from the passages. On the 79 questions where only the ranker found every labelled passage, right answers go from 0.127 to 0.430. On the 119 questions where both or neither did, they go from 0.395 to 0.462. This split was made after seeing the result.
+
+† Added after the plan. The ranker gives more right answers than PageRank (+0.110 [+0.045, +0.175]) and than the cross-encoder on the same candidates (+0.120 [+0.055, +0.185]). Neither of those two is clearly better than hybrid + cross-encoder.
 
 ### PopQA: prediction 3 holds
 

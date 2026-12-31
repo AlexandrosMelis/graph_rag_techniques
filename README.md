@@ -24,6 +24,7 @@ Recall@5 on test questions the models never saw, up to 400 per corpus. "Ranker" 
 \* PopQA counts two passages per question as relevant, and the first usually states the answer already. The extra recall does not put the answer in front of the reader more often.
 
 - **When does a graph help?** Clearly on two of ten corpora, 2WikiMultiHopQA and PopQA. Both build their questions by following a relation from one entity to another. HotpotQA and MuSiQue also need several passages, yet the gain there is not clear: on HotpotQA a cross-encoder over text search already finds 92%. "Multi-hop" alone does not predict a gain.
+- **The gain on 2Wiki needs the graph twice.** The graph finds the passages, and the ranker uses it again to sort them. A strong cross-encoder given the same candidates reaches only 0.786 recall@5, against 0.952.
 - **It is a safe default.** Which text method is best changes from corpus to corpus. The ranker was not clearly below the best one on any of the ten.
 - **Better passages gave better answers on 2Wiki.** With a small open reader model, right answers rise from 28.5% to 44.5% against hybrid search with a cross-encoder (+16 points, interval +9 to +23). Perfect passages give 51%.
 - **No clear change in answers on the other three.** PopQA, HotpotQA and MuSiQue each show 2 to 3 points more right answers, and every interval includes zero.

@@ -11,12 +11,12 @@ Updated 31 December 2026. The first version of this page planned five phases bef
 | Main table with strong baselines and three seeds, five development corpora | [RESULTS.md](RESULTS.md): the 2Wiki gain survives a stronger cross-encoder |
 | Transfer without target labels, five unseen corpora | [RESULTS.md](RESULTS.md): clear gain on PopQA, level with the best text method elsewhere |
 | Can the gain be told in advance? | [AUDIT.md](AUDIT.md): not with the link count or the pilot |
+| Where the 2Wiki gain comes from | [RESULTS.md](RESULTS.md#where-the-2wiki-gain-comes-from): the graph finds the passages, and a cross-encoder cannot sort them |
 | Speed on CPU | [RESULTS.md](RESULTS.md#speed) |
 | Answer quality on 2Wiki, PopQA, HotpotQA and MuSiQue | [RESULTS.md](RESULTS.md#answer-quality-results): 16 points more right answers on 2Wiki, no clear change on the other three |
 
 ## Running
 
-- The strong cross-encoder on the graph's candidates for 2Wiki, to separate "the graph finds it" from "the ranker sorts it".
 - BioASQ, the thesis's original corpus, with the new models. Predictions are committed in [RESULTS.md](RESULTS.md#bioasq-plan-and-predictions).
 
 ## Left, in order of value
