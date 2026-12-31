@@ -26,6 +26,7 @@ Recall@5 on test questions the models never saw, up to 400 per corpus. "Ranker" 
 - **When does a graph help?** Clearly on two of ten corpora, 2WikiMultiHopQA and PopQA. Both build their questions by following a relation from one entity to another. HotpotQA and MuSiQue also need several passages, yet the gain there is not clear: on HotpotQA a cross-encoder over text search already finds 92%. "Multi-hop" alone does not predict a gain.
 - **It is a safe default.** Which text method is best changes from corpus to corpus. The ranker was not clearly below the best one on any of the ten.
 - **Better passages gave better answers on 2Wiki.** With a small open reader model, right answers rise from 28.5% to 44.5% against hybrid search with a cross-encoder (+16 points, interval +9 to +23). Perfect passages give 51%.
+- **No clear change in answers on the other three.** PopQA, HotpotQA and MuSiQue each show 2 to 3 points more right answers, and every interval includes zero.
 - **It is fast.** 0.10 s per question on a 4-core CPU, against 1.1 s with a small cross-encoder and 6.8 s with a strong one.
 - **Can you tell in advance whether a graph will help? Not with the two methods tried.** Counting links between passages is not informative, and a pilot on 200 labelled questions did not beat a fixed choice on unseen corpora.
 - **The training loss mattered most.** The original model's loss was satisfied by one correct passage per question. Fixing that alone gave most of the improvement over the original model on 2Wiki.

@@ -250,6 +250,20 @@ Replies are scored against the first accepted answer only. Counting every accept
 
 Ranker against hybrid + cross-encoder: +0.025 [-0.035, +0.085] right answers, +0.003 [-0.054, +0.060] F1. No clear difference.
 
+### MuSiQue: prediction 2 holds
+
+| passages given to the reader | right answers | token F1 |
+|---|---|---|
+| none | 0.005 | 0.032 |
+| hybrid | 0.090 | 0.155 |
+| hybrid + cross-encoder | 0.135 | 0.192 |
+| ranker, no labels | 0.165 | 0.216 |
+| exactly the labelled passages | 0.325 | 0.422 |
+
+Ranker against hybrid + cross-encoder: +0.030 [-0.030, +0.090] right answers, +0.024 [-0.035, +0.084] F1. No clear difference. Even with the labelled passages this reader answers only a third of the questions, so the test says little about small gains here.
+
+All three predictions held. Better answers were shown on 2Wiki only.
+
 ## BioASQ: plan and predictions
 
 Written on 31 December, after an early run of the first version of this code on BioASQ (hybrid and PageRank equal at 0.64 recall@10, the original re-ranker 0.012 higher with one seed; see [ASSESSMENT.md](ASSESSMENT.md)) and before the new ranker was run on it. 400 test questions, MeSH headings as the graph, PubMedBERT embeddings, MedCPT as the cross-encoder, three seeds. "No labels" is the ranker trained on the five development corpora.
