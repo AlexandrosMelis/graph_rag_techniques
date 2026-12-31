@@ -1,5 +1,7 @@
 # Plan assessment, 30 December 2026
 
+> **Written before the later tests.** Two of its conclusions did not hold. The check recommended below as the final project was not useful on unseen corpora ([AUDIT.md](AUDIT.md)). The redesigned ranker does better than the re-ranker measured here ([RESULTS.md](RESULTS.md)).
+
 Scope: does the [roadmap](ROADMAP.md) lead somewhere, and what final project would show that the experiments mattered?
 The roadmap says no experiment has been run, so this assessment ran the repository's own retrieval code on six public corpora first.
 

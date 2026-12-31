@@ -19,7 +19,7 @@ from graph_rag.retrieval.factory import (
 
 app = typer.Typer(
     name="graph-rag",
-    help="Graph-augmented retrieval experiments for biomedical RAG.",
+    help="Graph-augmented retrieval experiments for RAG.",
     no_args_is_help=True,
     add_completion=False,
 )

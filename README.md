@@ -2,30 +2,54 @@
 
 **AUTH Diploma Thesis Project**
 
-Graph-augmented retrieval for biomedical RAG. The question this code is built to answer: *when does a corpus graph improve retrieval over strong dense and lexical search, and what does it cost?*
+Graph-augmented retrieval for question answering over a document collection. The question: *when does a graph of the corpus improve retrieval over strong text search, can you tell in advance, and what does it cost?*
 
-A graph only helps when its edges carry information the text embedding does not (shared entities, document structure) and when the question needs it (bridging between passages). Everything here is set up to measure that without fooling ourselves: a fixed corpus, question-level splits, no relevance labels anywhere in the index, strong baselines and paired significance tests.
+## What we found
 
-## Status and plan
+Recall@5 on test questions the models never saw, up to 400 per corpus. "Ranker" is this project's graph model (18,000 parameters, CPU only), used **without any labels from the corpus it is tested on**. "Best without a graph" is the best of dense search, hybrid search and hybrid search with a cross-encoder, picked after the fact, which favours it.
 
-The repository was rewritten in September 2026. The original implementation could not produce a valid result: the relevance labels were stored in the graph and fed to the models, the projection models were trained on the questions they were evaluated on, the similarity graph was a threshold on the very embeddings the GNN consumed, and the GAT evaluation script returned empty rankings for every query. That code is gone; the ideas that survived (graph at query time, PPR, a learned query mapping) are reimplemented on a leakage-free setup.
+| Corpus | Kind of question | Best without a graph | Ranker | Difference (95% interval) |
+|---|---|---|---|---|
+| 2WikiMultiHopQA | needs several linked passages | 0.751 | **0.952** | **+0.201** [+0.177, +0.225] |
+| PopQA | facts about rare entities | 0.519 | **0.626** | **+0.107** [+0.085, +0.129] * |
+| WixQA | real support questions | 0.593 | 0.625 | +0.032 [-0.018, +0.083] |
+| MuSiQue | needs several linked passages | 0.574 | 0.597 | +0.023 [-0.005, +0.050] |
+| HotpotQA | needs several linked passages | 0.919 | 0.925 | +0.006 [-0.011, +0.024] |
+| ObliQA | financial regulation | 0.715 | 0.717 | +0.002 [-0.018, +0.022] |
+| NFCorpus | health and nutrition | 0.140 | 0.142 | +0.002 [-0.007, +0.013] |
+| NQ | web search questions | 0.691 | 0.685 | -0.006 [-0.032, +0.020] |
+| SciFact | scientific claims | 0.774 | 0.767 | -0.007 [-0.029, +0.014] |
+| MultiHop-RAG | needs several news articles | 0.709 | 0.700 | -0.009 [-0.028, +0.009] |
 
-What exists now, in three merged pieces:
+\* PopQA counts two passages per question as relevant, and the first usually states the answer already. The extra recall does not put the answer in front of the reader more often.
 
-1. **Structure** (`refactor/repo-structure`): a `src/graph_rag` package, uv lockfile, notebooks turned into modules, import smoke tests.
-2. **Method** (`fix/critical-major-issues`): fixed corpus and question-level splits, chunk/entity graph without labels, BM25 / dense / hybrid / cross-encoder baselines, in-process PPR and expansion, an identity-initialised query adapter, a query-conditioned graph re-ranker, an honest GNN pretext task, corrected metrics with paired tests and latency.
-3. **Tooling** (`feat/modern-tooling`): `graph-rag` CLI, MLflow tracking and tracing, Temporal workflows for the long runs, Hugging Face Hub sharing, docker compose, pre-commit and CI.
+- **When does a graph help?** Clearly on two of ten corpora, 2WikiMultiHopQA and PopQA. Both build their questions by following a relation from one entity to another. HotpotQA and MuSiQue also need several passages, yet the gain there is not clear: on HotpotQA a cross-encoder over text search already finds 92%. "Multi-hop" alone does not predict a gain.
+- **It is a safe default.** Which text method is best changes from corpus to corpus. The ranker was not clearly below the best one on any of the ten.
+- **Better passages gave better answers on 2Wiki.** With a small open reader model, right answers rise from 28.5% to 44.5% against hybrid search with a cross-encoder (+16 points, interval +9 to +23). Perfect passages give 51%.
+- **It is fast.** 0.10 s per question on a 4-core CPU, against 1.1 s with a small cross-encoder and 6.8 s with a strong one.
+- **Can you tell in advance whether a graph will help? Not with the two methods tried.** Counting links between passages is not informative, and a pilot on 200 labelled questions did not beat a fixed choice on unseen corpora.
+- **The training loss mattered most.** The original model's loss was satisfied by one correct passage per question. Fixing that alone gave most of the improvement over the original model on 2Wiki.
 
-**No experiment has been run with the new code yet.** The full plan, phase by phase with checkboxes, is in [docs/ROADMAP.md](docs/ROADMAP.md). Phase 0 turns the code into a corpus-agnostic framework driven by YAML corpus profiles (sources, id fields, entity extractors, models, prompts), with BioASQ as one profile next to BEIR datasets and local files. Phase 1 is then the baselines and the RQ0 result.
+**Limits.** The collections are small, from 609 to 13,012 passages, so these results say little about millions of documents. The two clear gains are on benchmarks whose questions were generated from relations between Wikipedia entities; the gain on real support questions (WixQA) is not proven. Answer quality was measured with one small reader model. The cross-encoder is `bge-reranker-base` for the five corpora used in development (2Wiki, WixQA, MuSiQue, HotpotQA, ObliQA) and the smaller `ms-marco-MiniLM-L6-v2` for the other five.
+
+Predictions were committed before the test runs, including the ones that turned out wrong. Details:
+
+| Page | Content |
+|---|---|
+| [docs/RESULTS.md](docs/RESULTS.md) | every test table, speed, answer quality |
+| [docs/MODELS.md](docs/MODELS.md) | what was wrong with the original models, what replaced them, predictions |
+| [docs/AUDIT.md](docs/AUDIT.md) | can you tell in advance? Protocol, predictions, negative result |
+| [docs/ASSESSMENT.md](docs/ASSESSMENT.md) | the plan review of 30 December 2026 that set this direction |
+| [docs/ROADMAP.md](docs/ROADMAP.md) | what is done and what is left |
 
 ## Research questions
 
-| | Question |
-|---|---|
-| RQ0 | Do embedding-similarity (kNN) graphs add anything beyond the embedder? Their edges are a function of the node features, so link prediction on them is solved by cosine similarity alone. |
-| RQ1 | Which edge types (entity co-mention, same-passage adjacency, kNN) help which queries? |
-| RQ2 | Does a query-conditioned graph re-ranker beat training-free propagation (PPR), and how close does it get to a cross-encoder at what latency? |
-| RQ3 | Can graph components be trained without human labels and transfer across corpora? (planned) |
+| | Question | Answer so far |
+|---|---|---|
+| RQ0 | Do embedding-similarity (kNN) graphs add anything beyond the embedder? | No: -0.001, -0.007 and -0.002 recall@5 on 2Wiki, HotpotQA and MuSiQue. |
+| RQ1 | Which edges help which questions? | Shared titles and entities help questions that cross from one page to another, most of all on 2Wiki. Edges between chunks of one document add nothing. |
+| RQ2 | Does a learned graph ranker beat training-free propagation (PPR), and how close is it to a cross-encoder? | It beats PPR on 2Wiki, HotpotQA and MuSiQue, and is level with or above the cross-encoder at a small fraction of its time. |
+| RQ3 | Can it work without labels from the target corpus? | Yes, trained on other corpora. Labels add 0.014 on 2Wiki and 0.015 on HotpotQA, and nothing clear on the other three. |
 
 ## How it works
 
@@ -34,19 +58,19 @@ What exists now, in three merged pieces:
 ```mermaid
 flowchart LR
     subgraph data["prepare_data"]
-        HF[("rag-mini-bioasq<br/>pinned revision")] --> Q["questions<br/>train / test"]
-        HF --> C["corpus<br/>40,181 passages"]
+        HF[("corpus profile<br/>public dataset or local files")] --> Q["questions"]
+        HF --> C["corpus"]
         Q --> S["splits<br/>train / dev / test"]
     end
     subgraph index["build_index"]
         C --> CH["chunks"] --> EMB["embeddings"]
-        CH --> ENT["entities<br/>MeSH or GLiNER"]
+        CH --> ENT["entities<br/>titles, links, MeSH or GLiNER"]
         EMB --> IDX[("CorpusIndex")]
         ENT --> G[("CorpusGraph")]
     end
     subgraph train["train_*"]
         S --> AD["query adapter"]
-        S --> RR["graph re-ranker"]
+        S --> RR["graph ranker"]
         G --> GNN["GNN node embeddings"]
     end
     subgraph eval["evaluate_*"]
@@ -74,15 +98,15 @@ flowchart TD
     bm25 --> rrf
     rrf --> ppr["personalized PageRank<br/>over chunk-entity graph"]
     link --> ppr
-    ppr --> gr["graph re-ranker<br/>GATv2 on candidate subgraph"]
+    ppr --> gr["graph ranker<br/>transformer over 50 candidates"]
     link --> gr
-    rrf --> ce["cross-encoder<br/>(quality upper bound)"]
-    ppr --> out["ranked chunks -> PMIDs"]
+    rrf --> ce["cross-encoder<br/>(strong baseline)"]
+    ppr --> out["ranked chunks -> documents"]
     gr --> out
     ce --> out
 ```
 
-The graph re-ranker takes its K candidates from personalized PageRank, because hybrid search alone misses the bridge passages a graph can reach (`-p first_stage=hybrid` restores the old behaviour). It builds a small graph over them, with edges from shared entities and same-passage adjacency. Its node inputs depend on the query (q ⊙ d, dense score, first-stage rank, linked-entity coverage), so message passing spreads relevance between related candidates. Candidates are built the same way at training and inference time, and gold labels are only training targets.
+The graph ranker takes 50 candidates from personalized PageRank, because text search alone misses the bridge passages a graph can reach. For each candidate it reads named signals: text similarity, BM25, and separate PageRank walks from the entities in the question and from the passages text search found. A two-layer transformer then compares all candidates with each other, and each kind of link between two candidates changes how much they attend to one another. No input depends on the embedding size, so one trained model runs on any corpus and any embedder. Candidates are built the same way in training and at query time, and gold labels are only training targets. The reasoning behind each choice is in [docs/MODELS.md](docs/MODELS.md).
 
 ### Corpus graph
 
@@ -98,15 +122,9 @@ There are no question nodes and no relevance edges: questions and their gold pas
 
 ### Evaluation protocol
 
-```mermaid
-flowchart LR
-    otr["official train<br/>4,012 questions"] --> tr["train 90%<br/>fit models"]
-    otr --> dv["dev 10%<br/>checkpoint selection,<br/>hyperparameter tuning"]
-    ote["official test<br/>707 questions"] --> te["test<br/>final numbers only"]
-```
-
+- Models train on the train split. Every choice (checkpoint, settings, design) is made on dev. The test split gives the final numbers only.
 - The corpus is the dataset's own passage collection and doesn't depend on which questions are evaluated. Every run reports the recall ceiling, which is the share of gold passages present in the index.
-- Retrieval is scored per PMID. Chunk hits collapse to the passage's best rank.
+- Retrieval is scored per document. Chunk hits collapse to the document's best rank.
 - Metrics are Recall, Precision, nDCG, MRR, MAP, Success and Coverage at k, with bootstrap confidence intervals, paired bootstrap tests against `hybrid` and `hybrid_ce`, and p50/p95 latency.
 - A retriever error stops the run instead of being scored as an empty result.
 
@@ -117,12 +135,14 @@ flowchart LR
 | `bm25` | BM25 over chunk text (bm25s) | none |
 | `dense` | cosine search over chunk embeddings | none |
 | `hybrid` | BM25 + dense with reciprocal rank fusion | none |
-| `hybrid_ce` | hybrid, re-ranked by a cross-encoder (default `ncbi/MedCPT-Cross-Encoder`) | none |
+| `hybrid_ce` | hybrid, re-ranked by a cross-encoder (named in the corpus profile) | none |
+| `ppr_ce` | the PageRank candidates, re-ranked by the same cross-encoder | none |
 | `dense_adapter` | dense with a low-rank residual query adapter (identity at init, ~98k params) | train split |
 | `ppr` | personalized PageRank over the chunk-entity graph, seeded by hybrid hits and query entities | tuned on dev |
 | `expand` | hybrid, then relevance propagation to graph neighbours | tuned on dev |
 | `entity` | dense search restricted to chunks mentioning query entities | tuned on dev |
-| `graph_reranker` | query-conditioned GATv2 over the PPR candidates | train split |
+| **`graph_ranker`** | **relation-aware graph transformer over the PPR candidates** | **train split, or other corpora** |
+| `graph_reranker` | the original GATv2 model over the PPR candidates, kept for comparison | train split |
 | `graph_space` | search in GNN node-embedding space through a graph-space adapter (RQ0) | train split |
 
 ## Repository layout
@@ -133,7 +153,8 @@ graph_rag_techniques/
 ├── docker-compose.yml            # Temporal, MLflow, optional Neo4j
 ├── .pre-commit-config.yaml       # ruff, uv lock check, hygiene hooks
 ├── .github/workflows/ci.yml      # lint + tests on every PR
-├── docs/ROADMAP.md               # status and the phase-by-phase plan
+├── docs/                         # results, model review, audit, assessment, roadmap
+├── experiments/                  # scripts that turn saved runs into the tables in docs/
 ├── src/graph_rag/
 │   ├── cli.py                    # `graph-rag` command line
 │   ├── config.py                 # typed settings (pydantic-settings, .env)
@@ -145,7 +166,7 @@ graph_rag_techniques/
 │   ├── data/                     # corpus profiles and sources, splits, chunking, PubMed client, entity extraction
 │   ├── index/                    # CorpusIndex, CorpusGraph, entity linker
 │   ├── retrieval/                # retrievers + factory (named retrievers, dev tuning)
-│   ├── models/                   # query adapter, graph re-ranker, losses
+│   ├── models/                   # graph ranker and its inputs, original re-ranker, query adapter, losses
 │   ├── gnn/                      # GNN node encoder (link prediction) for the RQ0 experiments
 │   ├── evaluation/               # metrics, runner, paired tests, graph audit, traced RAG answerer, RAGAS
 │   ├── graph/                    # Neo4j connection and exporter (exploration only)
@@ -193,7 +214,9 @@ dev_questions: 200
 
 ### Is a graph worth it?
 
-`graph-rag audit` answers that from a sample of labelled questions, after `data prepare` and `index build`. It reports how many missed passages the graph links to something already found, tries the graph on the sample, and recommends plain hybrid, the graph or (with `--with-cross-encoder`) a cross-encoder.
+`graph-rag audit` tries the graph on a sample of labelled questions, after `data prepare` and `index build`, and reports how much it gained, how many missed passages the graph links to something already found, and (with `--with-cross-encoder`) what a cross-encoder gained.
+
+Read it as a measurement, not as a decision tool. On five unseen corpora its advice was no better than always using the graph ([docs/AUDIT.md](docs/AUDIT.md)). Using the ranker everywhere scored higher on average than following the audit.
 
 ### Commands
 
@@ -209,15 +232,18 @@ uv run graph-rag index build                  # entities and models come from th
 #    RQ0 ablation edges: --knn-k 10      other graphs: --entities titles,gliner
 
 # 3. learned components (train split, checkpoint picked on dev)
+uv run graph-rag train ranker                       # labels of the current corpus
+uv run graph-rag train ranker --corpora hotpotqa,musique,wixqa,obliqa --max-train-queries 400
+                                                    # or other corpora: no labels needed here
 uv run graph-rag train adapter -p epochs=20
-uv run graph-rag train reranker --edge-types entity,next
+uv run graph-rag train reranker                     # original model, for comparison
 uv run graph-rag train gnn --edge-types entity      # RQ0: compare with --edge-types knn
 
 # 4. evaluation (use --split dev while iterating; test once at the end)
 uv run graph-rag evaluate retrieval --split dev \
-    --retrievers bm25,dense,hybrid,dense_adapter,ppr,graph_reranker
-uv run graph-rag evaluate retrieval --split test --tune \
-    --retrievers dense,hybrid,hybrid_ce,dense_adapter,ppr,expand,entity,graph_reranker
+    --retrievers bm25,dense,hybrid,ppr,graph_ranker
+uv run graph-rag evaluate retrieval --split test --tune --compare-k 5 \
+    --retrievers bm25,dense,hybrid,hybrid_ce,ppr,graph_ranker
 uv run graph-rag evaluate rag --retriever hybrid --n 50
 ```
 
@@ -244,7 +270,7 @@ flowchart LR
     end
     subgraph ExperimentWorkflow
         g["train gnn<br/>(rewrites index)"] --> a["train adapter"]
-        g --> r["train reranker"]
+        g --> r["train ranker"]
         a --> e["evaluate_retrieval"]
         r --> e
     end
@@ -253,7 +279,7 @@ flowchart LR
 ```bash
 uv run graph-rag workflow worker                       # keep running; one per machine
 uv run graph-rag workflow index -p entities=mesh --wait
-uv run graph-rag workflow experiment --train gnn,adapter,reranker --split dev --wait
+uv run graph-rag workflow experiment --train gnn,adapter,ranker --split dev --wait
 ```
 
 Progress is visible in the Temporal UI at http://localhost:8233.
