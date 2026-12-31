@@ -238,6 +238,18 @@ Ranker against dense: +0.020 [-0.025, +0.065] right answers, +0.032 [-0.009, +0.
 
 Replies are scored against the first accepted answer only. Counting every accepted spelling raises all rows (dense 0.705, ranker 0.725) and leaves the difference at +0.020 [-0.025, +0.065].
 
+### HotpotQA: prediction 2 holds
+
+| passages given to the reader | right answers | token F1 |
+|---|---|---|
+| none | 0.135 | 0.156 |
+| hybrid | 0.420 | 0.442 |
+| hybrid + cross-encoder | 0.430 | 0.469 |
+| ranker, no labels | 0.455 | 0.472 |
+| exactly the labelled passages | 0.570 | 0.601 |
+
+Ranker against hybrid + cross-encoder: +0.025 [-0.035, +0.085] right answers, +0.003 [-0.054, +0.060] F1. No clear difference.
+
 ## BioASQ: plan and predictions
 
 Written on 31 December, after an early run of the first version of this code on BioASQ (hybrid and PageRank equal at 0.64 recall@10, the original re-ranker 0.012 higher with one seed; see [ASSESSMENT.md](ASSESSMENT.md)) and before the new ranker was run on it. 400 test questions, MeSH headings as the graph, PubMedBERT embeddings, MedCPT as the cross-encoder, three seeds. "No labels" is the ranker trained on the five development corpora.
